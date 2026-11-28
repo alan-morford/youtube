@@ -49,4 +49,12 @@ the app's `data/config.txt` turns on its log and test hooks.
 - `spikes/` the on-device experiments it was based on
 - `toolchain/`, `tools/` build and device scripts
 
-Not affiliated with Google or YouTube.
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The released
+ipk bundles third-party software under its own licenses (Cobalt, FFmpeg
+LGPL-2.1+, glibc LGPL-2.1+, fonts): see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+YouTube is a trademark of Google LLC. This project is not affiliated with or
+endorsed by Google or YouTube.

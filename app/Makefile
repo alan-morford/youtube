@@ -91,6 +91,8 @@ ipk: check $(FONTS)/fonts.xml
 	mkdir -p $(STAGE) && find $(STAGE) -mindepth 1 -delete
 	cp $(BUILD)/$(BIN) $(STAGE)/$(BIN)
 	cp res/icon.png res/icon-256x256.png $(STAGE)/
+	mkdir -p $(STAGE)/licenses && cp $(REPO)/LICENSE $(REPO)/NOTICE $(REPO)/THIRD_PARTY_NOTICES.md $(STAGE)/licenses/ \
+	  && cp /usr/share/common-licenses/LGPL-2.1 $(STAGE)/licenses/LGPL-2.1.txt
 	mkdir -p $(STAGE)/glibc && for l in $(GLIBC_LIBS); do cp -L $(SYSROOT)/usr/lib/$$l $(STAGE)/glibc/$$l; done
 	$(CROSS_PREFIX)strip --strip-debug $(STAGE)/$(BIN) $(STAGE)/glibc/*
 	cp -r $(EG)/lib $(EG)/content $(EG)/manifest.json $(FONTS) $(STAGE)/
