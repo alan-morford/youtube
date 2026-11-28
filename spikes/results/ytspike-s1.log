@@ -1,0 +1,92 @@
+[     11.0] ytspike s1 log: /media/internal/ytspike-s1.log (built Nov 26 2026 20:52:15)
+INFO   uname                          Linux 2.6.35-palm-tenderloin #1 SMP PREEMPT Sat Jan 14 18:23:04 HST 2012 armv7l
+INFO   glibc.runtime                  2.19-2014.08-1-git stable
+RESULT glibc.is_nizovn_2.19           PASS  running on glibc 2.19-2014.08-1-git
+INFO   uid/gid                        6378/5000 euid=6378
+INFO   cwd                            /media/cryptofs/apps/usr/palm/applications/org.vitayt.spike.s1
+INFO   argv                           [0] /media/cryptofs/apps/usr/palm/applications/org.vitayt.spike.s1/ytspike-s1
+INFO   argv                           [1] { }
+INFO   env                            HOME=/media/internal
+INFO   env                            LD_PRELOAD=libpvrtc.so
+INFO   env                            LD_LIBRARY_PATH=/media/cryptofs/apps/usr/palm/applications/org.vitayt.spike.s1
+INFO   env                            PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/bin
+INFO   env                            SSL_CERT_FILE=/media/cryptofs/apps/usr/palm/applications/com.nizovn.cacert/files/cert.pem
+INFO   env                            QT_QPA_PLATFORM=webos
+INFO   env                            LANG=(unset)
+INFO   env                            TZ=(unset)
+INFO   palm-build-info                PRODUCT_VERSION_STRING=webOS CE 3.2.0
+INFO   palm-build-info                BUILDNAME=Nova-HP-Topaz
+INFO   palm-build-info                BUILDNUMBER=86
+INFO   palm-build-info                BUILDTIME=20261123132740
+INFO   palm-build-info                BUILDMARK=600120
+INFO   cpu.online                     2
+INFO   /proc/cpuinfo                  Processor	: ARMv7 Processor rev 2 (v7l)
+INFO   /proc/cpuinfo                  BogoMIPS	: 13.52
+INFO   /proc/cpuinfo                  BogoMIPS	: 13.52
+INFO   /proc/cpuinfo                  Features	: swp half thumb fastmult vfp edsp neon vfpv3 
+INFO   /proc/cpuinfo                  CPU architecture: 7
+INFO   /proc/cpuinfo                  CPU part	: 0x02d
+INFO   /proc/cpuinfo                  Hardware	: TENDERLOIN
+RESULT cpu.neon+vfpv3                 PASS  neon=1 vfpv3=1
+INFO   /proc/meminfo                  MemTotal:         940368 kB
+INFO   /proc/meminfo                  MemFree:          421076 kB
+INFO   /proc/meminfo                  Buffers:           27860 kB
+INFO   /proc/meminfo                  Cached:           287212 kB
+INFO   /proc/meminfo                  SwapTotal:        524284 kB
+INFO   /proc/meminfo                  SwapFree:         524284 kB
+INFO   /proc/meminfo                  CommitLimit:      994468 kB
+INFO   /proc/meminfo                  Committed_AS:     919500 kB
+INFO   rlimit                         RLIMIT_AS cur=4294967295 max=4294967295
+INFO   rlimit                         RLIMIT_DATA cur=4294967295 max=4294967295
+INFO   rlimit                         RLIMIT_STACK cur=8388608 max=4294967295
+INFO   rlimit                         RLIMIT_NOFILE cur=1024 max=1024
+INFO   rlimit                         RLIMIT_NPROC cur=7346 max=7346
+INFO   sysctl                         /proc/sys/vm/overcommit_memory = 1
+INFO   sysctl                         /proc/sys/vm/overcommit_ratio = 50
+INFO   sysctl                         /proc/self/oom_adj = -17
+INFO   sysctl                         /proc/sys/kernel/randomize_va_space = 1
+RESULT mem.anon_rwx                   PASS  called JIT stub -> 42
+RESULT mem.mprotect_rx                PASS  mprotect=ok call=42
+RESULT mem.reserve_48MB_commit_34MB   PASS  base=0x2adae000 VmRSS=35860 kB
+INFO   mem.reserve_none               128 MB -> ok
+INFO   mem.reserve_none               256 MB -> ok
+INFO   mem.reserve_none               512 MB -> ok
+RESULT thread.std_thread_x8+tls+setname PASS  sum=80000
+RESULT thread.condvar_wait_for        PASS  woke after 50 ms
+RESULT thread.condvar_timeout         PASS  100 ms
+RESULT cxx.exceptions_in_thread       PASS  unwind-ok
+RESULT thread.4MB_stack               PASS  rc=0
+INFO   clock                          MONOTONIC rc=0 5006.849140367
+INFO   clock                          MONOTONIC_RAW rc=0 5006.848672926
+INFO   clock                          THREAD_CPUTIME rc=0 0.311664732
+INFO   clock                          REALTIME rc=0 1795725882.699629189
+RESULT sys.epoll_create1              PASS  ok
+RESULT sys.eventfd(NONBLOCK|CLOEXEC)  PASS  ok
+RESULT sys.epoll_wait_eventfd         PASS  n=1
+RESULT sys.pipe2                      PASS  ok
+RESULT sys.loopback_accept4           FAIL  Function not implemented
+INFO   net.ipv6_socket                Address family not supported by protocol
+INFO   fs.free                        /media/internal 11956 MB free, flags=0x1000
+INFO   fs.free                        . 11956 MB free, flags=0x1003
+INFO   fs.free                        /tmp 40 MB free, flags=0x1000
+INFO   fs.free                        /var/tmp 32 MB free, flags=0x1000
+RESULT fs.write_fsync_rename          PASS  /media/internal/ytspike-s1-tmp
+INFO   dlopen                         libSDL-1.2.so.0          OK
+INFO   dlopen                         libpdl.so                OK
+INFO   dlopen                         libGLESv2.so             OK
+INFO   dlopen                         libEGL.so                OK
+INFO   dlopen                         libasound.so.2           OK
+INFO   dlopen                         libpulse-simple.so.0     OK
+INFO   dlopen                         libOmxCore.so            OK
+INFO   dlopen                         libOmxVdec.so            OK
+INFO   dlopen                         libgstreamer-0.10.so.0   OK
+RESULT dlopen.libSDL_from_glibc219    PASS  ok
+RESULT dlopen.libpdl_from_glibc219    PASS  ok
+RESULT net.dns_youtube                PASS  ok (151 ms)
+INFO   net.connect                    142.251.157.4:443 -> connected (25 ms)
+RESULT net.tcp_youtube_443            PASS  ok
+INFO   ssl.path                       /etc/ssl/certs/ca-certificates.crt -> present
+INFO   ssl.path                       /etc/ssl/certs -> present
+INFO   ssl.path                       /media/cryptofs/apps/usr/palm/applications/com.nizovn.cacert/files/cert.pem -> present
+[    775.5] done: 1 failure(s)
+INFO   summary.failures               1

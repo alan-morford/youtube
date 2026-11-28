@@ -1,0 +1,104 @@
+[     29.7] ytspike s2 log: /media/internal/ytspike-s2.log (built Nov 26 2026 20:52:16)
+INFO   mode                           sdl2
+INFO   PDL_Init                       0
+RESULT SDL_SetVideoMode               PASS  sdl2 major=2 bpp=32 -> ok (128 ms)
+RESULT SDL.native_resolution          PASS  surface 1024x768 flags=0x80000061
+INFO   SDL.stencil_size               0
+INFO   gl.vendor                      Qualcomm
+INFO   gl.renderer                    Adreno (TM) 220
+INFO   gl.version                     OpenGL ES 2.0 1566933
+INFO   gl.sl_version                  OpenGL ES GLSL ES 1.00
+RESULT A.gles2_context                PASS  GL_VERSION=OpenGL ES 2.0 1566933
+INFO   gl.extensions                  GL_AMD_compressed_ATC_texture GL_AMD_performance_monitor GL_AMD_program_binary_Z400 GL_EXT_texture_filter_anisotropic GL_EXT_texture_format_BGRA8888 GL_EXT_texture_type_2_10_10_10_REV GL_NV_fence
+INFO   gl.extensions                  GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_depth24 GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_fragment_precision_high
+INFO   gl.extensions                  GL_OES_get_program_binary GL_OES_packed_depth_stencil GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_half_float GL_OES_texture_half_float_linear
+INFO   gl.extensions                  GL_OES_texture_npot GL_OES_vertex_half_float GL_OES_vertex_type_10_10_10_2 GL_QCOM_binning_control GL_QCOM_driver_control GL_QCOM_perfmon_global_mode GL_QCOM_extended_get GL_QCOM_extended_get2
+INFO   gl.extensions                  GL_QCOM_tiled_rendering GL_QCOM_writeonly_rendering GL_QCOM_memory_monitor GL_AMD_compressed_3DC_texture 
+INFO   gl.ext_check                   GL_OES_rgb8_rgba8                        yes
+INFO   gl.ext_check                   GL_OES_packed_depth_stencil              yes
+INFO   gl.ext_check                   GL_OES_depth24                           yes
+INFO   gl.ext_check                   GL_EXT_texture_format_BGRA8888           yes
+INFO   gl.ext_check                   GL_OES_texture_npot                      yes
+INFO   gl.ext_check                   GL_OES_vertex_array_object               no
+INFO   gl.ext_check                   GL_OES_mapbuffer                         no
+INFO   gl.ext_check                   GL_EXT_discard_framebuffer               no
+INFO   gl.ext_check                   GL_OES_standard_derivatives              yes
+INFO   gl.ext_check                   GL_OES_EGL_image                         yes
+INFO   gl.ext_check                   GL_OES_EGL_image_external                yes
+INFO   gl.ext_check                   GL_EXT_unpack_subimage                   no
+INFO   gl.ext_check                   GL_OES_element_index_uint                yes
+INFO   gl.ext_check                   GL_EXT_texture_rg                        no
+INFO   gl.ext_check                   GL_OES_texture_half_float                yes
+INFO   gl.ext_check                   GL_EXT_multisampled_render_to_texture    no
+INFO   gl.ext_check                   GL_QCOM_tiled_rendering                  yes
+INFO   gl.ext_check                   GL_AMD_compressed_ATC_texture            yes
+INFO   gl.ext_check                   GL_EXT_texture_compression_dxt1          no
+INFO   gl.ext_check                   GL_OES_compressed_ETC1_RGB8_texture      yes
+RESULT A.ext_rgba8_renderable         PASS  GL_OES_rgb8_rgba8
+INFO   gl.limit                       GL_MAX_TEXTURE_SIZE                  4096
+INFO   gl.limit                       GL_MAX_RENDERBUFFER_SIZE             4096
+INFO   gl.limit                       GL_MAX_VERTEX_ATTRIBS                16
+INFO   gl.limit                       GL_MAX_TEXTURE_IMAGE_UNITS           16
+INFO   gl.limit                       GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS  20
+INFO   gl.limit                       GL_MAX_VARYING_VECTORS               8
+INFO   gl.limit                       GL_MAX_FRAGMENT_UNIFORM_VECTORS      222
+INFO   gl.limit                       GL_MAX_VERTEX_UNIFORM_VECTORS        251
+INFO   gl.limit                       GL_STENCIL_BITS                      8
+INFO   gl.limit                       GL_DEPTH_BITS                        24
+INFO   gl.limit                       GL_ALPHA_BITS                        8
+INFO   gl.limit                       GL_SAMPLES                           1
+INFO   gl.frag_highp_float            range=-62,62 precision=24
+RESULT A.frag_highp                   PASS  fragment highp float precision bits=24
+INFO   gl.fbo                         RGBA8 tex + D24S8 packed     status=0x8cd5 COMPLETE glError=0x0
+INFO   gl.fbo                         RGBA8 tex + STENCIL_INDEX8   status=0x8cdd incomplete glError=0x0
+INFO   gl.fbo                         RGBA8 tex only               status=0x8cd5 COMPLETE glError=0x0
+RESULT A.fbo_with_stencil             PASS  texture FBO with a stencil attachment completes
+RESULT A.shaders_link                 PASS  texture + YUV->RGB programs
+RESULT B.main_thread_render           PASS  26.9 fps with 12 blended fullscreen layers, glError=0x0
+RESULT C.yuv_upload_360p              PASS  57.8 fps, upload 2.72 ms/frame (3 planes)
+RESULT C.yuv_upload_480p              PASS  60.0 fps, upload 2.78 ms/frame (3 planes)
+RESULT C.yuv_upload_720p              PASS  40.4 fps, upload 4.90 ms/frame (3 planes)
+INFO   egl.current                    dpy=0x2 ctx=0x1 surf=0x2
+INFO   egl.context                    config_id=6 client_version=2
+INFO   egl.vendor                     Qualcomm, Inc
+INFO   egl.version                    1.4
+INFO   egl.extensions                 EGL_QUALCOMM_shared_image EGL_KHR_image EGL_AMD_create_image EGL_EXT_swap_control EGL_KHR_lock_surface EGL_KHR_lock_surface2 EGL_KHR_fence_sync 
+RESULT D.render_from_second_thread    PASS  299 frames (59.8 fps) ; main re-acquire=1
+INFO   egl.num_configs                27
+INFO   egl.config                     id= 1 rgba=5650 depth= 0 stencil=0 surf=0x581 renderable=0x7
+INFO   egl.config                     id= 2 rgba=5650 depth=16 stencil=0 surf=0x581 renderable=0x7
+INFO   egl.config                     id= 3 rgba=5650 depth=24 stencil=8 surf=0x581 renderable=0x7
+INFO   egl.config                     id= 4 rgba=8888 depth= 0 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id= 5 rgba=8888 depth=16 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id= 6 rgba=8888 depth=24 stencil=8 surf=0x585 renderable=0x7  <- current
+INFO   egl.config                     id= 7 rgba=8880 depth= 0 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id= 8 rgba=8880 depth=16 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id= 9 rgba=8880 depth=24 stencil=8 surf=0x585 renderable=0x7
+INFO   egl.config                     id=10 rgba=5650 depth= 0 stencil=0 surf=0x581 renderable=0x7
+INFO   egl.config                     id=11 rgba=5650 depth=16 stencil=0 surf=0x581 renderable=0x7
+INFO   egl.config                     id=12 rgba=5650 depth=24 stencil=8 surf=0x581 renderable=0x7
+INFO   egl.config                     id=13 rgba=8888 depth= 0 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id=14 rgba=8888 depth=16 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id=15 rgba=8888 depth=24 stencil=8 surf=0x585 renderable=0x7
+INFO   egl.config                     id=16 rgba=8880 depth= 0 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id=17 rgba=8880 depth=16 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id=18 rgba=8880 depth=24 stencil=8 surf=0x585 renderable=0x7
+INFO   egl.config                     id=19 rgba=5650 depth= 0 stencil=0 surf=0x581 renderable=0x7
+INFO   egl.config                     id=20 rgba=5650 depth=16 stencil=0 surf=0x581 renderable=0x7
+INFO   egl.config                     id=21 rgba=5650 depth=24 stencil=8 surf=0x581 renderable=0x7
+INFO   egl.config                     id=22 rgba=8888 depth= 0 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id=23 rgba=8888 depth=16 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id=24 rgba=8888 depth=24 stencil=8 surf=0x585 renderable=0x7
+INFO   egl.config                     id=25 rgba=8880 depth= 0 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id=26 rgba=8880 depth=16 stencil=0 surf=0x585 renderable=0x7
+INFO   egl.config                     id=27 rgba=8880 depth=24 stencil=8 surf=0x585 renderable=0x7
+RESULT E.shared_ctx_upload_thread     PASS  texture shared across contexts
+[  20767.7] phase F: 20 s interactive. Touch the screen; watch for flicker. Top-left corner quits.
+[  26263.4] touch down finger=0 at 807,367
+[  30144.6] touch down finger=0 at 55,39
+INFO   F.touches                      2
+INFO   F.fps                          59.9
+[  30174.2] If the screen flickered on touch, record that in the results: FLICKER = FAIL.
+[  30201.4] done: 0 failure(s)
+INFO   summary.failures               0
+RESULT F.no_flicker_on_touch         PASS  observed by user 2026-11-27: no flicker, crosshair tracked finger

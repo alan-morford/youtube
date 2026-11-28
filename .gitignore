@@ -1,0 +1,9 @@
+# device logs and screen captures (personal: account names, photos)
+app/logs/
+*.ppm
+# originals of app/res/icon*.png
+/icon.png
+/icon-256x256.png
+
+# Claude Code working notes (local only)
+/CLAUDE.md

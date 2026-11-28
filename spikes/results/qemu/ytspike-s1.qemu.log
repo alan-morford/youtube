@@ -1,0 +1,87 @@
+[      1.3] ytspike s1 log: /home/rad/webos-yt-work/build/s1/qemu-log/ytspike-s1.log (built Nov 26 2026 20:52:15)
+INFO   uname                          Linux 6.6.87.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025 armv7l
+INFO   glibc.runtime                  2.19-2014.08-1-git stable
+RESULT glibc.is_nizovn_2.19           PASS  running on glibc 2.19-2014.08-1-git
+INFO   uid/gid                        1000/1000 euid=1000
+INFO   cwd                            /home/rad/webos-yt-work/build/s1
+INFO   argv                           [0] ./ytspike-s1
+INFO   env                            HOME=/home/rad
+INFO   env                            LD_PRELOAD=(unset)
+INFO   env                            LD_LIBRARY_PATH=(unset)
+INFO   env                            PATH=/home/rad/webos-yt-work/cross/root/usr/bin:/home/rad/.local/bin:/home/rad/.nvm/versions/node/v24.13.0/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/usr/lib/wsl/lib:/mnt/c/Program Files (x86)/Common Files/Oracle/Java/java8path:/mnt/c/Program Files (x86)/Common Files/Oracle/Java/javapath:/mnt/c/WINDOWS/system32:/mnt/c/WINDOWS:/mnt/c/WINDOWS/System32/Wbem:/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0/:/mnt/c/WINDOWS/System32/OpenSSH/:/mnt/c/Program Files/dotnet/:/mnt/c/Program Files/Intel/WiFi/bin/:/mnt/c/Program Files/Common Files/Intel/WirelessCommon/:/mnt/c/Program Files/PuTTY/:/mnt/c/Program Files/Git/cmd:/mnt/c/Program Files/nodejs/:/mnt/c/Users/alanm/AppData/Local/Microsoft/WindowsApps:/mnt/c/Program Files (x86)/HP webOS/PDK/bin:/mnt/c/Program Files (x86)/HP webOS/SDK/bin:/mnt/c/Program Files (x86)/HP webOS/SDK/bin/novacom:/mnt/c/Users/alanm/AppData/Roaming/npm:/snap/bin
+INFO   env                            SSL_CERT_FILE=(unset)
+INFO   env                            QT_QPA_PLATFORM=(unset)
+INFO   env                            LANG=C.UTF-8
+INFO   env                            TZ=(unset)
+INFO   cpu.online                     8
+INFO   /proc/cpuinfo                  model name	: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz
+INFO   /proc/cpuinfo                  model name	: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz
+INFO   /proc/cpuinfo                  model name	: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz
+INFO   /proc/cpuinfo                  model name	: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz
+INFO   /proc/cpuinfo                  model name	: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz
+INFO   /proc/cpuinfo                  model name	: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz
+INFO   /proc/cpuinfo                  model name	: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz
+INFO   /proc/cpuinfo                  model name	: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz
+RESULT cpu.neon+vfpv3                 FAIL  neon=0 vfpv3=0
+INFO   /proc/meminfo                  MemTotal:       16232668 kB
+INFO   /proc/meminfo                  MemFree:        13612440 kB
+INFO   /proc/meminfo                  Buffers:           36768 kB
+INFO   /proc/meminfo                  Cached:          1583556 kB
+INFO   /proc/meminfo                  SwapTotal:       4194304 kB
+INFO   /proc/meminfo                  SwapFree:        4194304 kB
+INFO   /proc/meminfo                  CommitLimit:    12310636 kB
+INFO   /proc/meminfo                  Committed_AS:    1253592 kB
+INFO   rlimit                         RLIMIT_AS cur=4294967295 max=4294967295
+INFO   rlimit                         RLIMIT_DATA cur=4294967295 max=4294967295
+INFO   rlimit                         RLIMIT_STACK cur=8388608 max=4294967295
+INFO   rlimit                         RLIMIT_NOFILE cur=1048576 max=1048576
+INFO   rlimit                         RLIMIT_NPROC cur=63369 max=63369
+INFO   sysctl                         /proc/sys/vm/overcommit_memory = 0
+INFO   sysctl                         /proc/sys/vm/overcommit_ratio = 50
+INFO   sysctl                         /proc/self/oom_adj = 0
+INFO   sysctl                         /proc/sys/kernel/randomize_va_space = 2
+RESULT mem.anon_rwx                   PASS  called JIT stub -> 42
+RESULT mem.mprotect_rx                PASS  mprotect=ok call=42
+RESULT mem.reserve_48MB_commit_34MB   PASS  base=0x3c6cc000 VmRSS=44320 kB
+INFO   mem.reserve_none               128 MB -> ok
+INFO   mem.reserve_none               256 MB -> ok
+INFO   mem.reserve_none               512 MB -> ok
+RESULT thread.std_thread_x8+tls+setname PASS  sum=80000
+RESULT thread.condvar_wait_for        PASS  woke after 51 ms
+RESULT thread.condvar_timeout         PASS  100 ms
+RESULT cxx.exceptions_in_thread       PASS  unwind-ok
+RESULT thread.4MB_stack               PASS  rc=0
+INFO   clock                          MONOTONIC rc=0 10786.766937324
+INFO   clock                          MONOTONIC_RAW rc=0 10786.560722400
+INFO   clock                          THREAD_CPUTIME rc=0 0.115801100
+INFO   clock                          REALTIME rc=0 1795722778.137942041
+RESULT sys.epoll_create1              PASS  ok
+RESULT sys.eventfd(NONBLOCK|CLOEXEC)  PASS  ok
+RESULT sys.epoll_wait_eventfd         PASS  n=1
+RESULT sys.pipe2                      PASS  ok
+RESULT sys.loopback_accept4           PASS  ok
+INFO   net.ipv6_socket                available
+INFO   fs.free                        /media/internal: No such file or directory
+INFO   fs.free                        . 933727 MB free, flags=0x1000
+INFO   fs.free                        /tmp 933727 MB free, flags=0x1000
+INFO   fs.free                        /var/tmp 933727 MB free, flags=0x1000
+RESULT fs.write_fsync_rename          PASS  /home/rad/webos-yt-work/build/s1/qemu-log/ytspike-s1-tmp
+INFO   dlopen                         libSDL-1.2.so.0          libSDL-1.2.so.0: cannot open shared object file: No such file or directory
+INFO   dlopen                         libpdl.so                libpdl.so: cannot open shared object file: No such file or directory
+INFO   dlopen                         libGLESv2.so             libGLESv2.so: cannot open shared object file: No such file or directory
+INFO   dlopen                         libEGL.so                libEGL.so: cannot open shared object file: No such file or directory
+INFO   dlopen                         libasound.so.2           libasound.so.2: cannot open shared object file: No such file or directory
+INFO   dlopen                         libpulse-simple.so.0     libpulse-simple.so.0: cannot open shared object file: No such file or directory
+INFO   dlopen                         libOmxCore.so            libOmxCore.so: cannot open shared object file: No such file or directory
+INFO   dlopen                         libOmxVdec.so            libOmxVdec.so: cannot open shared object file: No such file or directory
+INFO   dlopen                         libgstreamer-0.10.so.0   libgstreamer-0.10.so.0: cannot open shared object file: No such file or directory
+RESULT dlopen.libSDL_from_glibc219    FAIL  libSDL-1.2.so.0: cannot open shared object file: No such file or directory
+RESULT dlopen.libpdl_from_glibc219    FAIL  libpdl.so: cannot open shared object file: No such file or directory
+RESULT net.dns_youtube                PASS  ok (55 ms)
+INFO   net.connect                    142.251.154.4:443 -> connected (22 ms)
+RESULT net.tcp_youtube_443            PASS  ok
+INFO   ssl.path                       /etc/ssl/certs/ca-certificates.crt -> present
+INFO   ssl.path                       /etc/ssl/certs -> present
+INFO   ssl.path                       /media/cryptofs/apps/usr/palm/applications/com.nizovn.cacert/files/cert.pem -> missing
+[    376.2] done: 3 failure(s)
+INFO   summary.failures               3

@@ -1,0 +1,488 @@
+// On-screen remote control, drawn over Cobalt's frame just before each swap.
+//
+// Styled after the phone remote the user picked (remote.png in the repo
+// root): a dark panel with a large touchpad (chevrons at its edges, a light
+// OK button in the middle), Back and widescreen pills under it, and a media row
+// (previous video, captions, pause/play, next video). A down arrow on top of
+// the remote hides it; a remote button in the bottom-right corner, shown only
+// while the remote is hidden, brings it back (remembered in <data>/remote.txt).
+// While shown, touches on the remote become remote keys; everything else
+// still goes to the page (tap = click, swipe = D-pad).
+//
+// The design is laid out in the reference image's pixels (346x472) and drawn
+// scaled by kScale into the bottom-right of the 1024x768 screen; the page is
+// cropped on the right (ui_fit=crop), so YouTube's left menu stays uncovered.
+#include <math.h>
+#include <pthread.h>
+#include <string.h>
+
+#include <atomic>
+#include <string>
+#include <vector>
+
+#include "overlay.h"
+#include "platform.h"
+#include "starboard/gles.h"
+#include "starboard/key.h"
+
+namespace {
+
+// ---- layout, in reference-image pixels
+constexpr float kScale = 0.76f;
+constexpr float kDesignW = 346, kDesignH = 472;
+constexpr float kTop = -40;  // header strip above the touchpad: the hide arrow
+constexpr float kMargin = 10;  // screen px from the right/bottom edges
+constexpr float kOriginX = 1024 - kMargin - kDesignW * kScale;
+constexpr float kOriginY = 768 - kMargin - (kDesignH - kTop) * kScale;  // screen y of design kTop
+float X(float x) { return kOriginX + x * kScale; }
+float Y(float y) { return kOriginY + (y - kTop) * kScale; }
+float S(float v) { return v * kScale; }
+
+struct Box { float x0, y0, x1, y1, r; };
+constexpr Box kPad = {6, 6, 340, 336, 18};       // touchpad
+constexpr float kPadCx = 173, kPadCy = 171;      // its OK button
+constexpr float kOkR = 27, kOkHitR = 46;
+constexpr Box kBackPill = {6, 357, 167, 404, 23.5f};
+constexpr Box kWidePill = {176, 357, 340, 404, 23.5f};
+constexpr float kMediaY = 440;
+struct Button { OverlayKey key; float x, r; bool disc; };
+const Button kMedia[] = {
+    {kOverlayPrevious, 26, 26, true},
+    {kOverlayCaptions, 117, 26, true},
+    {kOverlayPause, 221, 26, true},
+    {kOverlayNext, 314, 26, true},
+};
+constexpr float kHideX = 173, kHideY = -18;  // the hide arrow (design px)
+constexpr float kKbX = 34, kKbY = -18;       // keyboard button in the same strip
+
+constexpr float kShowX = 980, kShowY = 724, kShowR = 30;  // show button (screen px)
+// While the remote is minimized and no video is open, a keyboard button sits
+// beside the show button.
+constexpr float kKbFloatX = 906, kKbFloatY = 724, kKbFloatR = 30;  // same size as the show button
+
+// First run (no remote.txt yet): remote minimized, and the whole page shown,
+// so sign-in's QR code and the account buttons on the right are visible.
+std::atomic<bool> g_visible{false};
+std::atomic<bool> g_widescreen{true};  // whole 16:9 page, letterboxed
+std::atomic<int> g_pressed{-1};  // OverlayKey currently held, or -1
+std::atomic<bool> g_toggle_pressed{false};
+bool g_loaded = false;
+
+void LoadState() {
+  if (g_loaded) return;
+  g_loaded = true;
+  if (FILE* f = fopen((g_cfg.data + "/remote.txt").c_str(), "r")) {
+    int v = 1, w = 0;
+    int n = fscanf(f, "%d %d", &v, &w);
+    if (n >= 1) g_visible = v != 0;
+    if (n >= 2) g_widescreen = w != 0;
+    fclose(f);
+  }
+}
+
+void SaveState() {
+  if (FILE* f = fopen((g_cfg.data + "/remote.txt").c_str(), "w")) {
+    fprintf(f, "%d %d\n", g_visible ? 1 : 0, g_widescreen ? 1 : 0);
+    fclose(f);
+  }
+}
+
+// ---------------------------------------------------------------- GL drawing
+// Every shape is a quad whose fragment shader computes the distance to the
+// shape's edge (rounded box, line segment, arc) and fades the last pixel, so
+// edges are anti-aliased: the GPU has no multisampling here.
+const SbGlesInterface* gl;
+uint32_t g_prog = 0;
+int32_t g_loc_color = -1, g_loc_screen = -1, g_loc_center = -1, g_loc_shape = -1, g_loc_shape2 = -1, g_loc_ext = -1;
+float g_color[4] = {1, 1, 1, 1};
+
+uint32_t Compile(uint32_t type, const char* src) {
+  uint32_t s = gl->glCreateShader(type);
+  gl->glShaderSource(s, 1, &src, nullptr);
+  gl->glCompileShader(s);
+  int32_t ok = 0;
+  gl->glGetShaderiv(s, 0x8B81 /* COMPILE_STATUS */, &ok);
+  if (!ok) {
+    char log[512] = "";
+    gl->glGetShaderInfoLog(s, sizeof log, nullptr, log);
+    PLOG("overlay: shader compile failed: %s", log);
+  }
+  return s;
+}
+
+bool InitProgram() {
+  if (g_prog) return true;
+  const char* vs =
+      // The quad-local position travels as 0..1 (v_uv): negative varyings
+      // came out clamped to 0 on the Adreno 220, cutting every shape in half.
+      "attribute vec2 a_pos; uniform vec2 u_screen; uniform vec2 u_center; uniform vec2 u_ext; varying vec2 v_uv;"
+      "void main() { v_uv = (a_pos - u_center) / u_ext * 0.5 + 0.5;"
+      " gl_Position = vec4(a_pos.x / u_screen.x * 2.0 - 1.0, 1.0 - a_pos.y / u_screen.y * 2.0, 0.0, 1.0); }";
+  // u_shape2: x = kind (0 box, 1 segment, 2 arc), y = outline half width (0 = filled), z = segment half width
+  // box: u_shape = (half w, half h, corner radius)   segment: u_shape = (ax, ay, bx, by)
+  // arc ("C", open toward +x): u_shape = (radius, half width, gap half angle)
+  const char* fs =
+      "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+      "uniform vec4 u_color; uniform vec4 u_shape; uniform vec4 u_shape2; uniform vec2 u_ext; varying vec2 v_uv;"
+      "void main() { vec2 v_p = (v_uv - 0.5) * 2.0 * u_ext; float d;"
+      " if (u_shape2.x < 0.5) { vec2 q = abs(v_p) - u_shape.xy + u_shape.z;"
+      "   d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_shape.z; }"
+      " else if (u_shape2.x < 1.5) { vec2 pa = v_p - u_shape.xy, ba = u_shape.zw - u_shape.xy;"
+      "   float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0); d = length(pa - ba * h) - u_shape2.z; }"
+      " else { vec2 p = vec2(-v_p.x, abs(v_p.y)); float lim = 3.14159265 - u_shape.z;"
+      "   if (atan(p.y, p.x) <= lim) d = abs(length(p) - u_shape.x) - u_shape.y;"
+      "   else d = length(p - u_shape.x * vec2(cos(lim), sin(lim))) - u_shape.y; }"
+      " if (u_shape2.y > 0.0) d = abs(d) - u_shape2.y;"
+      " gl_FragColor = vec4(u_color.rgb, u_color.a * clamp(0.5 - d, 0.0, 1.0)); }";
+  uint32_t p = gl->glCreateProgram();
+  gl->glAttachShader(p, Compile(0x8B31 /* VERTEX */, vs));
+  gl->glAttachShader(p, Compile(0x8B30 /* FRAGMENT */, fs));
+  gl->glBindAttribLocation(p, 0, "a_pos");
+  gl->glLinkProgram(p);
+  int32_t ok = 0;
+  gl->glGetProgramiv(p, 0x8B82 /* LINK_STATUS */, &ok);
+  if (!ok) {
+    PLOG("overlay: shader program failed to link");
+    return false;
+  }
+  g_prog = p;
+  g_loc_color = gl->glGetUniformLocation(p, "u_color");
+  g_loc_screen = gl->glGetUniformLocation(p, "u_screen");
+  g_loc_center = gl->glGetUniformLocation(p, "u_center");
+  g_loc_shape = gl->glGetUniformLocation(p, "u_shape");
+  g_loc_shape2 = gl->glGetUniformLocation(p, "u_shape2");
+  g_loc_ext = gl->glGetUniformLocation(p, "u_ext");
+  return true;
+}
+
+void Color(float gray, float a) { g_color[0] = g_color[1] = g_color[2] = gray; g_color[3] = a; }
+
+// One shape: center (cx,cy) and half extent (ex,ey) of its quad, screen px.
+void Draw(float cx, float cy, float ex, float ey, float kind, float s0, float s1, float s2, float s3,
+          float outline, float seg_w) {
+  ex += 2;
+  ey += 2;
+  float v[8] = {cx - ex, cy - ey, cx + ex, cy - ey, cx - ex, cy + ey, cx + ex, cy + ey};
+  gl->glUniform4f(g_loc_color, g_color[0], g_color[1], g_color[2], g_color[3]);
+  gl->glUniform2f(g_loc_center, cx, cy);
+  gl->glUniform2f(g_loc_ext, ex, ey);
+  gl->glUniform4f(g_loc_shape, s0, s1, s2, s3);
+  gl->glUniform4f(g_loc_shape2, kind, outline, seg_w, 0);
+  gl->glVertexAttribPointer(0, 2, 0x1406 /* FLOAT */, 0, 0, v);
+  gl->glDrawArrays(0x0005 /* TRIANGLE_STRIP */, 0, 4);
+}
+
+// ---- screen-px shapes
+void SBox(float x0, float y0, float x1, float y1, float r, float outline = 0) {
+  float hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
+  Draw(x0 + hw, y0 + hh, hw, hh, 0, hw, hh, r, 0, outline / 2, 0);
+}
+void SCircle(float cx, float cy, float r, float outline = 0) { Draw(cx, cy, r, r, 0, r, r, r, 0, outline / 2, 0); }
+void SSeg(float x0, float y0, float x1, float y1, float w) {
+  float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  Draw(cx, cy, fabsf(x1 - x0) / 2 + w, fabsf(y1 - y0) / 2 + w, 1, x0 - cx, y0 - cy, x1 - cx, y1 - cy, 0, w / 2);
+}
+void SArc(float cx, float cy, float r, float w, float gap) { Draw(cx, cy, r + w, r + w, 2, r, w / 2, gap, 0, 0, 0); }
+
+// ---- the same in design px
+constexpr float kStroke = 2.0f;  // icon line width, design px
+void DBox(float cx, float cy, float hw, float hh, float r, float outline = 0) {
+  SBox(X(cx - hw), Y(cy - hh), X(cx + hw), Y(cy + hh), S(r), S(outline));
+}
+void DCircle(float cx, float cy, float r) { SCircle(X(cx), Y(cy), S(r)); }
+void DSeg(float x0, float y0, float x1, float y1, float w = kStroke) { SSeg(X(x0), Y(y0), X(x1), Y(y1), S(w)); }
+
+// Chevron pointing in direction (dx,dy), centered at design (cx,cy).
+void Chevron(float cx, float cy, float dx, float dy, float size, float w) {
+  float px = -dy, py = dx;
+  float tipx = cx + dx * size * 0.5f, tipy = cy + dy * size * 0.5f;
+  float bx = cx - dx * size * 0.5f, by = cy - dy * size * 0.5f;
+  DSeg(bx + px * size, by + py * size, tipx, tipy, w);
+  DSeg(bx - px * size, by - py * size, tipx, tipy, w);
+}
+
+// Keyboard icon in screen px: an outlined key block, three rows of keys
+// (dots) and a space bar, |u| = 1 design px.
+void KeyboardIcon(float cx, float cy, float u) {
+  SBox(cx - 12 * u, cy - 8 * u, cx + 12 * u, cy + 8 * u, 2.5f * u, 1.8f * u);
+  for (int row = 0; row < 2; row++)
+    for (int i = 0; i < 5; i++) SCircle(cx + (i - 2) * 4.2f * u, cy + (row * 4 - 4) * u, 1.1f * u);
+  SSeg(cx - 5 * u, cy + 4 * u, cx + 5 * u, cy + 4 * u, 1.8f * u);
+}
+
+void Icon(OverlayKey k, float x, float y, bool alt) {  // design px, centered
+  switch (k) {
+    case kOverlayBack:  // arrow pointing left
+      DSeg(x - 8, y, x + 8, y);
+      DSeg(x - 8, y, x - 2.5f, y - 5.5f);
+      DSeg(x - 8, y, x - 2.5f, y + 5.5f);
+      break;
+    case kOverlayWidescreen:  // a 16:9 frame; arrows out (widen) or in (crop)
+      DBox(x, y, 11, 7, 2, kStroke);
+      if (alt) {
+        Chevron(x - 5, y, 1, 0, 3, 1.6f);
+        Chevron(x + 5, y, -1, 0, 3, 1.6f);
+      } else {
+        Chevron(x - 5, y, -1, 0, 3, 1.6f);
+        Chevron(x + 5, y, 1, 0, 3, 1.6f);
+      }
+      break;
+    case kOverlayCaptions:  // framed "CC"
+      DBox(x, y, 11, 7.5f, 2.5f, kStroke);
+      SArc(X(x - 3.6f), Y(y), S(3), S(1.6f), 0.75f);
+      SArc(X(x + 3.9f), Y(y), S(3), S(1.6f), 0.75f);
+      break;
+    case kOverlayPause:
+      if (alt) {  // play: outlined triangle
+        DSeg(x - 4.5f, y - 6.5f, x - 4.5f, y + 6.5f);
+        DSeg(x - 4.5f, y - 6.5f, x + 6.5f, y);
+        DSeg(x - 4.5f, y + 6.5f, x + 6.5f, y);
+      } else {  // pause: two outlined bars
+        DBox(x - 3.5f, y, 2.2f, 6.5f, 0.8f, 1.6f);
+        DBox(x + 3.5f, y, 2.2f, 6.5f, 0.8f, 1.6f);
+      }
+      break;
+    case kOverlayPrevious:  // |< (bar + outlined triangle)
+      DSeg(x - 6, y - 6, x - 6, y + 6);
+      DSeg(x + 5.5f, y - 6, x + 5.5f, y + 6);
+      DSeg(x + 5.5f, y - 6, x - 2.5f, y);
+      DSeg(x + 5.5f, y + 6, x - 2.5f, y);
+      break;
+    case kOverlayNext:  // >|
+      DSeg(x + 6, y - 6, x + 6, y + 6);
+      DSeg(x - 5.5f, y - 6, x - 5.5f, y + 6);
+      DSeg(x - 5.5f, y - 6, x + 2.5f, y);
+      DSeg(x - 5.5f, y + 6, x + 2.5f, y);
+      break;
+    default:
+      break;
+  }
+}
+
+struct SavedState {
+  int32_t program, array_buffer, viewport[4], blend_src_rgb, blend_dst_rgb, blend_src_a, blend_dst_a, fbo;
+  uint8_t blend, scissor, depth, stencil, cull, color_mask[4];
+  int32_t attr_enabled, attr_buffer, attr_size, attr_type, attr_norm, attr_stride;
+  void* attr_ptr;
+};
+
+void Save(SavedState* s) {
+  gl->glGetIntegerv(0x8B8D /* CURRENT_PROGRAM */, &s->program);
+  gl->glGetIntegerv(0x8894 /* ARRAY_BUFFER_BINDING */, &s->array_buffer);
+  gl->glGetIntegerv(0x0BA2 /* VIEWPORT */, s->viewport);
+  gl->glGetIntegerv(0x80C9 /* BLEND_SRC_RGB */, &s->blend_src_rgb);
+  gl->glGetIntegerv(0x80C8 /* BLEND_DST_RGB */, &s->blend_dst_rgb);
+  gl->glGetIntegerv(0x80CB /* BLEND_SRC_ALPHA */, &s->blend_src_a);
+  gl->glGetIntegerv(0x80CA /* BLEND_DST_ALPHA */, &s->blend_dst_a);
+  gl->glGetIntegerv(0x8CA6 /* FRAMEBUFFER_BINDING */, &s->fbo);
+  s->blend = gl->glIsEnabled(0x0BE2);
+  s->scissor = gl->glIsEnabled(0x0C11);
+  s->depth = gl->glIsEnabled(0x0B71);
+  s->stencil = gl->glIsEnabled(0x0B90);
+  s->cull = gl->glIsEnabled(0x0B44);
+  gl->glGetBooleanv(0x0C23 /* COLOR_WRITEMASK */, s->color_mask);
+  gl->glGetVertexAttribiv(0, 0x8622 /* ENABLED */, &s->attr_enabled);
+  gl->glGetVertexAttribiv(0, 0x889F /* BUFFER_BINDING */, &s->attr_buffer);
+  gl->glGetVertexAttribiv(0, 0x8623 /* SIZE */, &s->attr_size);
+  gl->glGetVertexAttribiv(0, 0x8625 /* TYPE */, &s->attr_type);
+  gl->glGetVertexAttribiv(0, 0x886A /* NORMALIZED */, &s->attr_norm);
+  gl->glGetVertexAttribiv(0, 0x8624 /* STRIDE */, &s->attr_stride);
+  gl->glGetVertexAttribPointerv(0, 0x8645 /* POINTER */, &s->attr_ptr);
+}
+
+void SetCap(uint32_t cap, uint8_t on) { on ? gl->glEnable(cap) : gl->glDisable(cap); }
+
+void Restore(const SavedState& s) {
+  gl->glBindBuffer(0x8892 /* ARRAY_BUFFER */, s.attr_buffer);
+  gl->glVertexAttribPointer(0, s.attr_size, s.attr_type, s.attr_norm, s.attr_stride, s.attr_ptr);
+  s.attr_enabled ? gl->glEnableVertexAttribArray(0) : gl->glDisableVertexAttribArray(0);
+  gl->glBindBuffer(0x8892, s.array_buffer);
+  gl->glUseProgram(s.program);
+  gl->glViewport(s.viewport[0], s.viewport[1], s.viewport[2], s.viewport[3]);
+  gl->glBlendFuncSeparate(s.blend_src_rgb, s.blend_dst_rgb, s.blend_src_a, s.blend_dst_a);
+  gl->glBindFramebuffer(0x8D40 /* FRAMEBUFFER */, s.fbo);
+  SetCap(0x0BE2, s.blend);
+  SetCap(0x0C11, s.scissor);
+  SetCap(0x0B71, s.depth);
+  SetCap(0x0B90, s.stencil);
+  SetCap(0x0B44, s.cull);
+  gl->glColorMask(s.color_mask[0], s.color_mask[1], s.color_mask[2], s.color_mask[3]);
+}
+
+// Colors from the reference image.
+constexpr float kPanel = 0.094f, kPadGray = 0.17f, kPillGray = 0.165f, kDiscGray = 0.19f, kOkGray = 0.89f;
+constexpr float kIcon = 0.86f;
+constexpr float kAlpha = 0.86f;  // a little see-through, so video shows behind it
+
+bool InBox(const Box& b, float dx, float dy) { return dx >= b.x0 && dx <= b.x1 && dy >= b.y0 && dy <= b.y1; }
+
+
+}  // namespace
+
+void OverlayDraw(int screen_w, int screen_h) {
+  LoadState();
+  gl = RealGles();
+  if (!InitProgram()) return;
+  SavedState st;
+  Save(&st);
+  gl->glBindFramebuffer(0x8D40, 0);
+  gl->glUseProgram(g_prog);
+  gl->glUniform2f(g_loc_screen, static_cast<float>(screen_w), static_cast<float>(screen_h));
+  gl->glViewport(0, 0, screen_w, screen_h);
+  gl->glBindBuffer(0x8892, 0);
+  gl->glEnableVertexAttribArray(0);
+  gl->glEnable(0x0BE2);
+  gl->glBlendFuncSeparate(0x0302 /* SRC_ALPHA */, 0x0303 /* ONE_MINUS_SRC_ALPHA */, 1 /* ONE */, 0x0303);
+  gl->glDisable(0x0C11);
+  gl->glDisable(0x0B71);
+  gl->glDisable(0x0B90);
+  gl->glDisable(0x0B44);
+  gl->glColorMask(1, 1, 1, 1);
+
+  int pressed = g_pressed;
+  if (!g_visible) {  // show button: a little remote on a dark disc
+    Color(g_toggle_pressed ? 0.35f : kPanel, 0.85f);
+    SCircle(kShowX, kShowY, kShowR);
+    Color(kIcon, 0.95f);
+    SBox(kShowX - 7.5f, kShowY - 14, kShowX + 7.5f, kShowY + 14, 3.5f, 1.6f);
+    SCircle(kShowX, kShowY - 6, 2.8f);
+    SSeg(kShowX - 3, kShowY + 2.5f, kShowX + 3, kShowY + 2.5f, 1.6f);
+    SSeg(kShowX - 3, kShowY + 7, kShowX + 3, kShowY + 7, 1.6f);
+    if (!PlayerVideoActive()) {
+      bool kb_on = pressed == kOverlayKeyboard;
+      Color(kb_on ? 0.35f : kPanel, 0.85f);
+      SCircle(kKbFloatX, kKbFloatY, kKbFloatR);
+      Color(kIcon, 0.95f);
+      KeyboardIcon(kKbFloatX, kKbFloatY, 0.95f);
+    }
+  } else {
+    Color(kPanel, kAlpha);  // backing panel
+    SBox(kOriginX - S(6), kOriginY - S(6), X(kDesignW), Y(kDesignH), S(22));
+    bool hide_on = g_toggle_pressed;  // hide arrow
+    Color(hide_on ? 1 : kIcon, 1);
+    Chevron(kHideX, kHideY, 0, 1, hide_on ? 9 : 8, hide_on ? 3 : 2.4f);
+    Color(pressed == kOverlayKeyboard ? 1 : kIcon, 1);
+    KeyboardIcon(X(kKbX), Y(kKbY), S(pressed == kOverlayKeyboard ? 1.15f : 1.0f));
+
+    bool pad_dir = pressed == kOverlayUp || pressed == kOverlayDown || pressed == kOverlayLeft ||
+                   pressed == kOverlayRight;
+    Color(pad_dir ? 0.24f : kPadGray, kAlpha);
+    DBox((kPad.x0 + kPad.x1) / 2, (kPad.y0 + kPad.y1) / 2, (kPad.x1 - kPad.x0) / 2, (kPad.y1 - kPad.y0) / 2, kPad.r);
+    const struct { OverlayKey k; float x, y, dx, dy; } dirs[] = {
+        {kOverlayUp, kPadCx, 22, 0, -1},
+        {kOverlayDown, kPadCx, 320, 0, 1},
+        {kOverlayLeft, 22, kPadCy, -1, 0},
+        {kOverlayRight, 324, kPadCy, 1, 0},
+    };
+    for (auto& d : dirs) {
+      bool on = pressed == d.k;
+      Color(on ? 1 : kIcon, 1);
+      Chevron(d.x, d.y, d.dx, d.dy, on ? 7.5f : 5.5f, on ? 2.6f : 1.9f);
+    }
+    Color(pressed == kOverlayOk ? 0.7f : kOkGray, 1);
+    DCircle(kPadCx, kPadCy, pressed == kOverlayOk ? kOkR - 2 : kOkR);
+
+    bool wide = g_widescreen;
+    for (const Box* b : {&kBackPill, &kWidePill}) {
+      OverlayKey k = b == &kBackPill ? kOverlayBack : kOverlayWidescreen;
+      Color(pressed == k ? 0.32f : (k == kOverlayWidescreen && wide) ? 0.24f : kPillGray, kAlpha);
+      DBox((b->x0 + b->x1) / 2, (b->y0 + b->y1) / 2, (b->x1 - b->x0) / 2, (b->y1 - b->y0) / 2, b->r);
+      Color(kIcon, 1);
+      Icon(k, (b->x0 + b->x1) / 2, (b->y0 + b->y1) / 2, wide);
+    }
+
+    bool playing = PlayerIsPlaying();
+    for (const Button& b : kMedia) {
+      bool on = pressed == b.key;
+      if (b.disc || on) {
+        Color(on ? 0.34f : kDiscGray, kAlpha);
+        DCircle(b.x, kMediaY, b.r);
+      }
+      Color(kIcon, 1);
+      Icon(b.key, b.x, kMediaY, b.key == kOverlayPause && !playing);
+    }
+  }
+  Restore(st);
+}
+
+OverlayHit OverlayHitTest(float x, float y) {
+  LoadState();
+  float dx, dy;
+  if (!g_visible) {
+    dx = x - kShowX;
+    dy = y - kShowY;
+    if (dx * dx + dy * dy <= (kShowR + 12) * (kShowR + 12)) return {true, kOverlayToggle};
+    dx = x - kKbFloatX;
+    dy = y - kKbFloatY;
+    if (!PlayerVideoActive() && dx * dx + dy * dy <= (kKbFloatR + 8) * (kKbFloatR + 8)) return {true, kOverlayKeyboard};
+    return {false, kOverlayNone};
+  }
+  float u = (x - kOriginX) / kScale, v = (y - kOriginY) / kScale + kTop;  // design px
+  if (u < -8 || v < kTop - 8 || u > kDesignW + 4 || v > kDesignH + 4) return {false, kOverlayNone};
+  if (v < kPad.y0) return {true, u < 80 ? kOverlayKeyboard : kOverlayToggle};  // header strip
+  if (InBox(kPad, u, v)) {
+    dx = u - kPadCx;
+    dy = v - kPadCy;
+    if (dx * dx + dy * dy <= kOkHitR * kOkHitR) return {true, kOverlayOk};
+    if (fabsf(dx) > fabsf(dy)) return {true, dx < 0 ? kOverlayLeft : kOverlayRight};
+    return {true, dy < 0 ? kOverlayUp : kOverlayDown};
+  }
+  if (v >= kBackPill.y0 - 6 && v <= kBackPill.y1 + 6) return {true, u < (kBackPill.x1 + kWidePill.x0) / 2 ? kOverlayBack : kOverlayWidescreen};
+  if (v > kBackPill.y1 + 6) {  // media row: nearest button
+    const Button* best = &kMedia[0];
+    for (const Button& b : kMedia)
+      if (fabsf(u - b.x) < fabsf(u - best->x)) best = &b;
+    return {true, best->key};
+  }
+  return {true, kOverlayNone};  // panel background: swallow the touch
+}
+
+void OverlaySetPressed(OverlayKey k) {
+  if (k == kOverlayToggle) { g_toggle_pressed = true; return; }
+  g_pressed = k;
+}
+
+void OverlayRelease(OverlayKey k) {
+  if (k == kOverlayToggle) {
+    g_toggle_pressed = false;
+    g_visible = !g_visible;
+    SaveState();
+    PLOG("overlay: remote %s", g_visible ? "shown" : "hidden");
+    return;
+  }
+  g_pressed = -1;
+  if (k == kOverlayWidescreen) {
+    g_widescreen = !g_widescreen;
+    SaveState();
+    PLOG("overlay: %s", g_widescreen ? "widescreen (whole page)" : "crop (fill height)");
+  } else if (k == kOverlayCaptions) {  // YouTube's captions panel opens under the remote
+    g_visible = false;
+    SaveState();
+    PLOG("overlay: remote hidden for the captions panel");
+  }
+}
+
+bool OverlayWidescreen() {
+  LoadState();
+  return g_widescreen;
+}
+
+SbKey OverlaySbKey(OverlayKey k) {
+  switch (k) {
+    case kOverlayUp: return kSbKeyUp;
+    case kOverlayDown: return kSbKeyDown;
+    case kOverlayLeft: return kSbKeyLeft;
+    case kOverlayRight: return kSbKeyRight;
+    case kOverlayOk: return kSbKeyReturn;
+    case kOverlayBack: return kSbKeyEscape;
+    case kOverlayCaptions: return kSbKeySubtitle;
+    case kOverlayPause: return kSbKeyMediaPlayPause;
+    case kOverlayPrevious: return kSbKeyMediaPrevTrack;
+    case kOverlayNext: return kSbKeyMediaNextTrack;
+    default: return kSbKeyUnknown;
+  }
+}
+
+bool OverlayRepeats(OverlayKey k) {
+  return k == kOverlayUp || k == kOverlayDown || k == kOverlayLeft || k == kOverlayRight;
+}

@@ -1,0 +1,29 @@
+[      9.9] ytspike s4 log: /media/internal/ytspike-s4.log (built Nov 26 2026 20:40:09)
+INFO   ffmpeg                         6.1.2
+INFO   cpu.online                     1
+INFO   cpu0.cur_freq_khz              ?
+INFO   cpu0.governor                  ?
+INFO   clip                           clips/Big_Buck_Bunny_1080_10s_5MB.mp4: 1920x1080 h264 profile=High level=42 60.00 fps bitrate=4190 kbps
+INFO   decode                         1 thread                 1080p: 600 frames in   71633 ms =    8.4 fps (0.14x realtime), CPU 80%
+INFO   decode                         2 threads frame          1080p: 600 frames in   79714 ms =    7.5 fps (0.13x realtime), CPU 80%
+INFO   decode                         2 threads slice          1080p: 600 frames in   71945 ms =    8.3 fps (0.14x realtime), CPU 80%
+INFO   decode                         2t frame + fast          1080p: 600 frames in   80549 ms =    7.4 fps (0.12x realtime), CPU 79%
+INFO   decode                         2t frame + skip deblock  1080p: 600 frames in   65431 ms =    9.2 fps (0.15x realtime), CPU 80%
+RESULT decode.1080p_realtime          FAIL  best full-quality 8.4 fps (1 thread) vs 60 fps source, need >= 75.0
+INFO   clip                           clips/Big_Buck_Bunny_360_10s_2MB.mp4: 640x360 h264 profile=High level=31 30.00 fps bitrate=1656 kbps
+INFO   decode                         1 thread                  360p: 300 frames in    4647 ms =   64.6 fps (2.15x realtime), CPU 84%
+INFO   decode                         2 threads frame           360p: 300 frames in    5765 ms =   52.0 fps (1.73x realtime), CPU 80%
+INFO   decode                         2 threads slice           360p: 300 frames in    5068 ms =   59.2 fps (1.97x realtime), CPU 76%
+INFO   decode                         2t frame + fast           360p: 300 frames in    5592 ms =   53.7 fps (1.79x realtime), CPU 83%
+INFO   decode                         2t frame + skip deblock   360p: 300 frames in    4794 ms =   62.6 fps (2.09x realtime), CPU 82%
+RESULT decode.360p_realtime           PASS  best full-quality 64.6 fps (1 thread) vs 30 fps source, need >= 37.5
+INFO   clip                           clips/Big_Buck_Bunny_720_10s_5MB.mp4: 1280x720 h264 profile=High level=50 30.00 fps bitrate=3999 kbps
+INFO   decode                         1 thread                  720p: 300 frames in   19379 ms =   15.5 fps (0.52x realtime), CPU 82%
+INFO   decode                         2 threads frame           720p: 300 frames in   22290 ms =   13.5 fps (0.45x realtime), CPU 79%
+INFO   decode                         2 threads slice           720p: 300 frames in   20297 ms =   14.8 fps (0.49x realtime), CPU 78%
+INFO   decode                         2t frame + fast           720p: 300 frames in   22075 ms =   13.6 fps (0.45x realtime), CPU 80%
+INFO   decode                         2t frame + skip deblock   720p: 300 frames in   18065 ms =   16.6 fps (0.55x realtime), CPU 81%
+RESULT decode.720p_realtime           FAIL  best full-quality 15.5 fps (1 thread) vs 30 fps source, need >= 37.5
+RESULT decode.480p_estimated          FAIL  ~36.3 fps (extrapolated from 360p by pixel count)
+[1084930.1] done: 3 failure(s)
+INFO   summary.failures               3

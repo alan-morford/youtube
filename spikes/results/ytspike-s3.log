@@ -1,0 +1,80 @@
+[     10.5] ytspike s3 log: /media/internal/ytspike-s3.log (built Nov 26 2026 20:49:00)
+INFO   paths                          lib=lib/libcobalt.so content=/media/cryptofs/apps/usr/palm/applications/org.vitayt.spike.s3/content data=/media/internal/ytspike-s3-data
+INFO   firmware                       webOS CE 3.2.0
+RESULT S3.load_relocate               PASS  ok base=0x2ada8000 span=32.3 MB in 151 ms, VmRSS +32812 kB
+RESULT S3.all_imports_bound           PASS  209/209 imports bound: 115 real Starboard implementations, 94 logging stubs
+INFO   stubbed                        SbThreadSamplerDestroy SbThreadSamplerCreate SbThreadSamplerFreeze SbThreadContextGetPointer SbThreadSamplerThaw SbWindowGetDiagonalSizeInInches SbDecodeTargetRelease 
+INFO   stubbed                        SbSocketSetTcpNoDelay SbSocketSetReuseAddress SbSocketSetReceiveBufferSize SbSocketSetSendBufferSize SbSocketDestroy SbSocketCreate SbSocketBind SbSocketGetLastError SbSocketAccept 
+INFO   stubbed                        SbSocketReceiveFrom SbSocketSetTcpKeepAlive SbSocketSetTcpWindowScaling SbSocketIsConnected SbSocketSendTo SbSocketConnect SbSocketIsConnectedAndIdle SbSocketGetLocalAddress 
+INFO   stubbed                        SbSocketSetBroadcast SbSocketJoinMulticastGroup SbAccessibilityGetCaptionSettings SbAccessibilitySetCaptionsEnabled SbSocketWaiterRemove SbSocketWaiterAdd SbSocketResolve 
+INFO   stubbed                        SbSocketFreeResolution SbSocketGetInterfaceAddress SbSocketIsIpv6Supported SbUiNavGetInterface SbDrmGenerateSessionUpdateRequest SbDrmUpdateSession SbDrmCloseSession 
+INFO   stubbed                        SbDrmCreateSystem SbDrmDestroySystem SbDrmIsServerCertificateUpdatable SbDrmUpdateServerCertificate SbDrmGetMetrics SbPlayerWriteEndOfStream 
+INFO   stubbed                        SbPlayerGetMaximumNumberOfSamplesPerWrite SbPlayerCreate SbPlayerGetPreferredOutputMode SbPlayerDestroy SbPlayerSeek SbPlayerWriteSamples SbPlayerSetBounds SbPlayerSetPlaybackRate 
+INFO   stubbed                        SbPlayerSetVolume SbPlayerGetInfo SbPlayerGetCurrentFrame SbPlayerGetAudioConfiguration SbMediaIsBufferPoolAllocateOnDemand SbMediaGetInitialBufferCapacity 
+INFO   stubbed                        SbMediaGetBufferAllocationUnit SbMediaGetAudioBufferBudget SbMediaGetBufferAlignment SbMediaGetBufferPadding SbMediaGetBufferGarbageCollectionDurationThreshold 
+INFO   stubbed                        SbMediaGetProgressiveBufferBudget SbMediaGetVideoBufferBudget SbMediaCanPlayMimeAndKeySystem SbWindowSetDefaultOptions SbWindowCreate SbWindowDestroy SbWindowGetSize 
+INFO   stubbed                        SbWindowGetPlatformHandle SbMediaGetAudioConfiguration SbAudioSinkGetMaxChannels SbSpeechSynthesisIsSupported SbSpeechSynthesisCancel SbSpeechSynthesisSpeak 
+INFO   stubbed                        SbMicrophoneGetAvailable SbMicrophoneIsSampleRateSupported SbMicrophoneCreate SbMicrophoneDestroy SbMicrophoneOpen SbMicrophoneRead SbMicrophoneClose 
+INFO   stubbed                        SbAccessibilityGetDisplaySettings SbAccessibilityGetTextToSpeechSettings SbAudioSinkIsAudioSampleTypeSupported SbAudioSinkGetNearestSupportedSampleFrequency 
+INFO   stubbed                        SbAudioSinkGetMinBufferSizeInFrames SbAudioSinkCreate SbAudioSinkIsValid SbAudioSinkDestroy SbGetGlesInterface SbGetEglInterface SbDecodeTargetGetInfo 
+RESULT S3.exports_found               PASS  GetEvergreenSabiString=0x2c4d86b4 SbEventHandle=0x2b5c0dfc
+INFO   sabi                           {"alignment_char":1,"alignment_double":8,"alignment_float":4,"alignment_int":4,"alignment_llong":8,"alignment_long":4,"alignment_pointer":4,"alignment_short":2,"calling_convention":"eabi","endianness":"little","floating_point_abi":"softfp","floating_point_fpu":"vfpv3","sb_api_version":15,"signedness_of_char":"signed","signedness_of_enum":"signed","size_of_char":1,"size_of_double":8,"size_of_enum":4,"size_of_float":4,"size_of_int":4,"size_of_llong":8,"size_of_long":4,"size_of_pointer":4,"size_of_short":2,"target_arch":"arm","target_arch_sub":"v7a","word_size":32}
+RESULT S3.sabi_softfp_sb15            PASS  Evergreen SABI matches the TouchPad (armv7 softfp, Starboard 15)
+RESULT S3.init_array                  PASS  74 initializers ran in 1 ms
+[note +0.189s] SbSystemGetExtension (dev.cobalt.extension.Configuration)
+INFO   user_agent                     INFO   extension_requested            dev.cobalt.extension.Configuration
+[stub +0.189s] SbGetGlesInterface
+[note +0.189s] SbSystemGetPath (/media/cryptofs/apps/usr/palm/applications/org.vitayt.spike.s3/content)
+[cobalt E] [1126/204612.892678:ERROR:get_default_rasterizer_for_platform.cc(95)] GLES2 must be available.
+[note +0.190s] SbSystemGetExtension (dev.cobalt.extension.InstallationManager)
+INFO   extension_requested            dev.cobalt.extension.InstallationManager
+[cobalt E] [1126/204612.893627:ERROR:util.cc(188)] Failed to get installation manager extension, getting the installation path of the loaded library.
+[note +0.190s] SbSystemGetPath (/media/cryptofs/apps/usr/palm/applications/org.vitayt.spike.s3/content)
+[note +0.193s] SbSystemGetExtension (dev.cobalt.extension.InstallationManager)
+INFO   extension_requested            dev.cobalt.extension.InstallationManager
+[note] SbSystemGetExtension: further calls counted silently
+INFO   extension_requested            dev.cobalt.extension.PlatformInfo
+Mozilla/5.0 (Linux armv7l; webOS) Cobalt/25.lts.60.1035053-gold (unlike Gecko) v8/8.8.278.17-jitless Evergreen/5.60.2 Evergreen-Lite Evergreen-Uncompressed Starboard/15, vitayt_OTT_APQ8060_2011/webOSCE3.2.0 (HP, TouchPad)
+[    196.2] dispatching kSbEventTypeStart
+[cobalt I] [ytspike-s3/11998:1126/204612.903474:INFO:main.cc(76)] Starting application.
+[note +0.201s] SbSystemGetPath (/media/cryptofs/apps/usr/palm/applications/org.vitayt.spike.s3/content)
+[note] SbSystemGetPath: further calls counted silently
+[stub +0.208s] SbGetGlesInterface
+[stub +0.208s] SbGetGlesInterface
+INFO   extension_requested            dev.cobalt.extension.InstallationManager
+INFO   extension_requested            dev.cobalt.extension.InstallationManager
+INFO   extension_requested            dev.cobalt.extension.PlatformInfo
+[note +0.210s] SbSocketWaiterCreate (socket-less waiter)
+INFO   extension_requested            dev.cobalt.extension.CrashHandler
+INFO   extension_requested            dev.cobalt.extension.InstallationManager
+INFO   extension_requested            dev.cobalt.extension.OnScreenKeyboard
+INFO   extension_requested            dev.cobalt.extension.Graphics
+[stub] SbGetGlesInterface: further calls counted silently
+INFO   extension_requested            dev.cobalt.extension.InstallationManager
+INFO   extension_requested            dev.cobalt.extension.InstallationManager
+INFO   extension_requested            dev.cobalt.extension.PlatformInfo
+[stub +0.223s] SbWindowCreate
+[stub +0.223s] SbWindowGetSize
+[stub +0.223s] SbWindowGetDiagonalSizeInInches
+[stub +0.223s] SbWindowGetSize
+[stub +0.223s] SbGetEglInterface
+
+CRASH signal 11 (Segmentation fault) fault_addr=0x30 pc=0x2c99e304 lr=0x17b64 sp=0x7e99e498
+CRASH pc offset in libcobalt.so: 0x1bf6304  lr offset: (outside) 0xffffffff
+INFO   crash.last_stub_called         SbGetEglInterface
+RESULT S3.no_unexpected_crash         PASS  signal 11 at libcobalt+0x1bf6304 (expected: headless spike provides no EGL table)
+RESULT S3.reached_content_dir         PASS  SbSystemGetPath: Cobalt asked for its content/storage paths (11 calls)
+RESULT S3.reached_network_thread      PASS  SbSocketWaiterCreate: network thread started (socket waiter) (1 calls)
+RESULT S3.reached_window_create       PASS  SbWindowCreate: browser module asked for a window (1 calls)
+RESULT S3.reached_graphics_init       PASS  SbGetEglInterface: renderer asked for EGL (next step: real EGL/GLES tables) (1 calls)
+INFO   S3.reached_dns_or_connect      no: first network request (needs real sockets) (0 calls)
+---- Starboard calls observed (stubs + noted APIs), in order of first call ----
+CALL   SbSystemGetExtension                         real first at    0.189s  calls=14
+CALL   SbGetGlesInterface                           STUB first at    0.189s  calls=5
+CALL   SbSystemGetPath                              real first at    0.189s  calls=11
+CALL   SbSocketWaiterCreate                         real first at    0.210s  calls=1
+CALL   SbWindowCreate                               STUB first at    0.223s  calls=1
+CALL   SbWindowGetSize                              STUB first at    0.223s  calls=2
+CALL   SbWindowGetDiagonalSizeInInches              STUB first at    0.223s  calls=1
+CALL   SbGetEglInterface                            STUB first at    0.223s  calls=1
+---- 89 stubbed imports were never called ----

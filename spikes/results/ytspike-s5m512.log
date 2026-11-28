@@ -1,0 +1,51 @@
+[     21.6] ytspike s5m512 log: /media/internal/ytspike-s5m512.log (built Nov 26 2026 20:52:23)
+INFO   appinfo.requiredMemory         512 MB
+INFO   /proc/meminfo                  MemTotal:         940368 kB
+INFO   /proc/meminfo                  MemFree:          257756 kB
+INFO   /proc/meminfo                  Buffers:           31720 kB
+INFO   /proc/meminfo                  Cached:           407028 kB
+INFO   /proc/meminfo                  SwapTotal:        524284 kB
+INFO   /proc/meminfo                  SwapFree:         524284 kB
+INFO   oom_adj                        -17
+[     22.8] columns: step allocated_MB VmRSS_kB MemFree_kB Cached_kB
+step   25 MB  VmRSS=26596  MemFree=232632  Cached=407028
+step   50 MB  VmRSS=52204  MemFree=207392  Cached=407032
+step   75 MB  VmRSS=77804  MemFree=181576  Cached=407032
+step  100 MB  VmRSS=103404  MemFree=155932  Cached=407032
+step  125 MB  VmRSS=129004  MemFree=130388  Cached=407032
+step  150 MB  VmRSS=154604  MemFree=104532  Cached=407032
+step  175 MB  VmRSS=180204  MemFree=79052  Cached=407032
+step  200 MB  VmRSS=205804  MemFree=53384  Cached=407032
+step  225 MB  VmRSS=231404  MemFree=27568  Cached=407032
+step  250 MB  VmRSS=257004  MemFree=20200  Cached=394720
+step  275 MB  VmRSS=282604  MemFree=20052  Cached=369852
+step  300 MB  VmRSS=308204  MemFree=20212  Cached=344752
+step  325 MB  VmRSS=333804  MemFree=20196  Cached=320768
+step  350 MB  VmRSS=359404  MemFree=20128  Cached=296464
+step  375 MB  VmRSS=385004  MemFree=20128  Cached=272180
+step  400 MB  VmRSS=410604  MemFree=21876  Cached=246628
+step  425 MB  VmRSS=436204  MemFree=20124  Cached=225892
+step  450 MB  VmRSS=461804  MemFree=20300  Cached=202924
+step  475 MB  VmRSS=487404  MemFree=20756  Cached=180668
+step  500 MB  VmRSS=513004  MemFree=20660  Cached=155044
+step  525 MB  VmRSS=538604  MemFree=20096  Cached=131384
+step  550 MB  VmRSS=564188  MemFree=20148  Cached=121352
+step  575 MB  VmRSS=589740  MemFree=20052  Cached=97200
+step  600 MB  VmRSS=615340  MemFree=20056  Cached=72396
+step  625 MB  VmRSS=640792  MemFree=20164  Cached=53272
+step  650 MB  VmRSS=666392  MemFree=20076  Cached=33840
+step  675 MB  VmRSS=691576  MemFree=20532  Cached=19708
+step  700 MB  VmRSS=716720  MemFree=20292  Cached=17960
+step  725 MB  VmRSS=742188  MemFree=20252  Cached=16716
+step  750 MB  VmRSS=767728  MemFree=20328  Cached=16548
+step  775 MB  VmRSS=793272  MemFree=20048  Cached=15100
+step  800 MB  VmRSS=814268  MemFree=19944  Cached=14480
+step  825 MB  VmRSS=809132  MemFree=21004  Cached=13520
+step  850 MB  VmRSS=810980  MemFree=20540  Cached=13604
+step  875 MB  VmRSS=811112  MemFree=20284  Cached=16096
+step  900 MB  VmRSS=807288  MemFree=20480  Cached=15788
+INFO   mem.max_reached_MB             900
+RESULT mem.reached_400MB              PASS  survived to 900 MB without being reaped
+[  93989.1] holding allocation for 15 s
+[ 111737.8] done: 0 failure(s)
+INFO   summary.failures               0

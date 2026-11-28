@@ -1,0 +1,926 @@
+// SbWindow + SbGetEglInterface / SbGetGlesInterface on webOS PDK.
+//
+// Spike S2 proved the recipe on the device: Palm SDL 1.2 hands out a full
+// screen OpenGL ES 2.0 context (PDL_Init, CONTEXT_MAJOR_VERSION 2,
+// SDL_SetVideoMode(0,0,32,SDL_OPENGL)); that context can be released on the
+// main thread, made current on a second thread with eglMakeCurrent, and
+// presented from there with SDL_GL_SwapBuffers, at 60 fps with no compositor
+// flicker.
+//
+// Cobalt, though, wants to create its own EGL window surface and context. The
+// PDK offers no native window to build a surface from, so the EGL table we
+// give Cobalt maps its requests onto SDL's objects:
+//   eglGetDisplay            -> SDL's display
+//   eglChooseConfig          -> SDL's surface config, when it matches
+//   eglCreateWindowSurface   -> SDL's surface (destroy = no-op)
+//   eglCreateContext         -> SDL's context for the first unshared ES2
+//                               context, real contexts otherwise (destroy of
+//                               SDL's = no-op)
+//   eglSwapBuffers on it     -> SDL_GL_SwapBuffers (the compositor path)
+//   eglTerminate             -> no-op
+// Everything else is the device's real libEGL / libGLESv2, looked up by name
+// for each member of Cobalt's interface structs (tools/gen_gl_tables.py).
+#include <dlfcn.h>
+#include <pthread.h>
+#include <string.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <string>
+#include <type_traits>
+#include <vector>
+
+#include "PDL.h"
+#include "SDL.h"
+#include "overlay.h"
+#include "platform.h"
+#include "starboard/egl.h"
+#include "starboard/gles.h"
+#include "starboard/window.h"
+
+struct SbWindowPrivate { int magic; };  // Starboard's opaque window type
+
+namespace {
+
+SbEglInterface r_egl;   // the device's real EGL
+SbGlesInterface r_gl;   // the device's real GLES2
+SbEglInterface g_egl;   // what Cobalt gets
+SbGlesInterface g_gl;
+void* g_egl_lib = nullptr;
+void* g_gl_lib = nullptr;
+
+struct {
+  SbEglDisplay dpy = nullptr;
+  SbEglContext ctx = nullptr;
+  SbEglSurface surf = nullptr;         // SDL's current window surface
+  SbEglSurface cobalt_surf = nullptr;  // the stable handle Cobalt was given
+  SbEglConfig cfg = nullptr;
+  SbEglInt32 cfg_id = 0;
+  bool ctx_adopted = false;
+  int w = 0, h = 0;
+} g;
+
+std::atomic<SbEglSurface> g_sdl_surf{nullptr};  // SDL's newest window surface
+thread_local SbEglInt32 t_error = SB_EGL_SUCCESS;  // error set by a shim
+SbEglInt32 Fail(SbEglInt32 err) { t_error = err; return SB_EGL_FALSE; }
+
+SbWindowPrivate g_window = {0};
+
+std::string g_extensions;  // filtered GL_EXTENSIONS
+
+SbEglInt32 ConfigId(SbEglConfig c) {
+  SbEglInt32 id = -1;
+  r_egl.eglGetConfigAttrib(g.dpy, c, SB_EGL_CONFIG_ID, &id);
+  return id;
+}
+
+const char* AttrName(SbEglInt32 a) {
+  switch (a) {
+    case 0x3024: return "RED"; case 0x3023: return "GREEN"; case 0x3022: return "BLUE";
+    case 0x3021: return "ALPHA"; case 0x3025: return "DEPTH"; case 0x3026: return "STENCIL";
+    case 0x3033: return "SURFACE_TYPE"; case 0x3040: return "RENDERABLE_TYPE";
+    case 0x3032: return "SAMPLE_BUFFERS"; case 0x3031: return "SAMPLES";
+    case 0x3039: return "BIND_TO_TEXTURE_RGB"; case 0x303A: return "BIND_TO_TEXTURE_RGBA";
+    case 0x3098: return "CONTEXT_CLIENT_VERSION"; case 0x3042: return "CONFORMANT";
+    default: return nullptr;
+  }
+}
+
+std::string Attribs(const SbEglInt32* a) {
+  std::string s;
+  char b[64];
+  for (; a && a[0] != SB_EGL_NONE; a += 2) {
+    const char* n = AttrName(a[0]);
+    if (n) snprintf(b, sizeof b, "%s=0x%x ", n, a[1]);
+    else snprintf(b, sizeof b, "0x%x=0x%x ", a[0], a[1]);
+    s += b;
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------- EGL shims
+SbEglDisplay ShimGetDisplay(SbEglNativeDisplayType) { return g.dpy; }
+
+SbEglBoolean ShimInitialize(SbEglDisplay dpy, SbEglInt32* major, SbEglInt32* minor) {
+  if (dpy != g.dpy) return Fail(0x3008 /* EGL_BAD_DISPLAY */);
+  return r_egl.eglInitialize(dpy, major, minor);
+}
+
+SbEglBoolean ShimTerminate(SbEglDisplay) { return SB_EGL_TRUE; }  // SDL owns the display
+
+SbEglBoolean ShimChooseConfig(SbEglDisplay dpy, const SbEglInt32* attribs, SbEglConfig* configs,
+                              SbEglInt32 size, SbEglInt32* num) {
+  SbEglConfig found[64];
+  SbEglInt32 n = 0;
+  if (!r_egl.eglChooseConfig(dpy, attribs, found, 64, &n)) return SB_EGL_FALSE;
+  bool has_sdl = false;
+  for (int i = 0; i < n; i++) has_sdl |= ConfigId(found[i]) == g.cfg_id;
+  PLOG("egl: eglChooseConfig(%s) -> %d configs, SDL's config %d %s", Attribs(attribs).c_str(), n, g.cfg_id,
+       has_sdl ? "included: offering only it" : "NOT included");
+  if (has_sdl) {
+    if (configs && size > 0) configs[0] = g.cfg;
+    if (num) *num = 1;
+    return SB_EGL_TRUE;
+  }
+  if (num) *num = configs ? std::min(n, size) : n;
+  for (int i = 0; configs && i < n && i < size; i++) configs[i] = found[i];
+  return SB_EGL_TRUE;
+}
+
+SbEglSurface ShimCreateWindowSurface(SbEglDisplay dpy, SbEglConfig cfg, SbEglNativeWindowType, const SbEglInt32* attribs) {
+  SbEglInt32 id = ConfigId(cfg);
+  PLOG("egl: eglCreateWindowSurface(config %d, %s) -> %s", id, Attribs(attribs).c_str(),
+       dpy == g.dpy && id == g.cfg_id ? "SDL's surface" : "refused (config mismatch)");
+  if (dpy != g.dpy || id != g.cfg_id) { t_error = SB_EGL_BAD_MATCH; return nullptr; }
+  return g.cobalt_surf;
+}
+
+// As a webOS card, the app's window is maximized right after launch and Palm
+// SDL then replaces its EGL window surface: the handle Cobalt holds goes stale
+// (EGL_BAD_SURFACE from the next swap, after which Cobalt stops drawing).
+// Cobalt keeps one stable handle; every call that takes a surface maps it to
+// SDL's current one, re-read after each swap and event pump.
+SbEglSurface Real(SbEglSurface s) {
+  if (!s || s != g.cobalt_surf) return s;
+  SbEglSurface sdl = g_sdl_surf;  // SDL's newest window surface, if it made one
+  if (sdl && sdl != g.surf) {
+    PLOG("egl: Cobalt's window now maps to SDL's surface %p (was %p)", sdl, g.surf);
+    g.surf = sdl;
+  }
+  return g.surf;
+}
+
+void RefreshSurface(const char* why) {
+  SbEglSurface cur = r_egl.eglGetCurrentSurface(SB_EGL_DRAW);
+  if (cur && cur != g.surf) {
+    PLOG("egl: SDL's window surface changed %p -> %p (%s)", g.surf, cur, why);
+    g.surf = cur;
+  }
+}
+
+SbEglBoolean ShimDestroySurface(SbEglDisplay dpy, SbEglSurface s) {
+  if (s == g.cobalt_surf) return SB_EGL_TRUE;
+  return r_egl.eglDestroySurface(dpy, s);
+}
+
+SbEglBoolean ShimMakeCurrent(SbEglDisplay dpy, SbEglSurface draw, SbEglSurface read, SbEglContext ctx) {
+  SbEglBoolean ok = r_egl.eglMakeCurrent(dpy, Real(draw), Real(read), ctx);
+  if (!ok) {
+    SbEglInt32 e = r_egl.eglGetError();
+    static int logged = 0;
+    if (logged++ < 20) PLOG("egl: eglMakeCurrent(%p->%p) failed 0x%x", draw, Real(draw), e);
+    t_error = e;
+  }
+  return ok;
+}
+
+SbEglBoolean ShimQuerySurface(SbEglDisplay dpy, SbEglSurface s, SbEglInt32 attr, SbEglInt32* value) {
+  // Cobalt sizes its frame from the window surface: report the layout width
+  // (crop mode draws 1365 wide; the GL viewport clips at the screen edge).
+  if (s == g.cobalt_surf && attr == 0x3057 /* EGL_WIDTH */ && value) {
+    *value = LayoutWidth();
+    return SB_EGL_TRUE;
+  }
+  return r_egl.eglQuerySurface(dpy, Real(s), attr, value);
+}
+
+SbEglBoolean ShimSurfaceAttrib(SbEglDisplay dpy, SbEglSurface s, SbEglInt32 attr, SbEglInt32 value) {
+  return r_egl.eglSurfaceAttrib(dpy, Real(s), attr, value);
+}
+
+SbEglContext ShimCreateContext(SbEglDisplay dpy, SbEglConfig cfg, SbEglContext share, const SbEglInt32* attribs) {
+  int version = 1;
+  for (const SbEglInt32* a = attribs; a && a[0] != SB_EGL_NONE; a += 2)
+    if (a[0] == SB_EGL_CONTEXT_CLIENT_VERSION) version = a[1];
+  SbEglInt32 id = ConfigId(cfg);
+  if (version == 2 && !share && id == g.cfg_id && !g.ctx_adopted) {
+    g.ctx_adopted = true;
+    PLOG("egl: eglCreateContext(ES2, config %d) -> SDL's context %p", id, g.ctx);
+    return g.ctx;
+  }
+  SbEglContext c = r_egl.eglCreateContext(dpy, cfg, share, attribs);
+  PLOG("egl: eglCreateContext(ES%d, config %d, share %p) -> %p (err 0x%x)", version, id, share, c,
+       c ? 0 : r_egl.eglGetError());
+  return c;
+}
+
+SbEglBoolean ShimDestroyContext(SbEglDisplay dpy, SbEglContext c) {
+  if (c == g.ctx) { g.ctx_adopted = false; return SB_EGL_TRUE; }
+  return r_egl.eglDestroyContext(dpy, c);
+}
+
+std::atomic<long> g_swaps{0};
+
+// Saves what Cobalt drew (before the swap) as a 4x-downscaled PPM in the data
+// dir: frame-<n>.ppm. A screenshot through webOS doesn't capture a PDK GL
+// surface, so this is how to see the screen without someone at the device.
+void GrabFrame(long n) {
+  int w = g.w, h = g.h, step = g_cfg.grab_full ? 1 : 4;
+  std::vector<uint8_t> px(size_t(w) * h * 4);
+  r_gl.glReadPixels(0, 0, w, h, 0x1908 /* GL_RGBA */, 0x1401 /* GL_UNSIGNED_BYTE */, px.data());
+  std::string path = g_cfg.data + "/frame-" + std::to_string(n) + ".ppm";
+  FILE* f = fopen(path.c_str(), "wb");
+  if (!f) return;
+  fprintf(f, "P6\n%d %d\n255\n", w / step, h / step);
+  std::vector<uint8_t> row(size_t(w / step) * 3);
+  for (int y = h - step; y >= 0; y -= step) {  // GL rows are bottom-up
+    for (int x = 0, i = 0; x < w; x += step, i += 3) memcpy(&row[i], &px[(size_t(y) * w + x) * 4], 3);
+    fwrite(row.data(), 1, row.size(), f);
+  }
+  fclose(f);
+  PLOG("egl: saved %s", path.c_str());
+}
+
+bool WantGrab(long n) {
+  if (g_cfg.grab_frames && (n <= 10 || n == 30 || n == 100 || n == 300 || n % 1000 == 0)) return true;
+  if (g_cfg.debug && n % 8 == 0 && access((g_cfg.data + "/grab").c_str(), F_OK) == 0) {  // touch <data>/grab: save the next frame
+    unlink((g_cfg.data + "/grab").c_str());
+    return true;
+  }
+  return false;
+}
+
+// Full-screen video: Cobalt draws the scaled page and leaves the bars above
+// and below untouched, so they would show whatever the buffer held before.
+void ClearLetterboxBars() {
+  RootTransform t;
+  if (!AppliedRootTransform(&t)) return;
+  int bar = static_cast<int>(t.oy + 0.5f);
+  if (bar <= 0) return;
+  uint8_t scissor = r_gl.glIsEnabled(0x0C11 /* SCISSOR_TEST */);
+  int32_t box[4];
+  float color[4];
+  uint8_t mask[4];
+  r_gl.glGetIntegerv(0x0C10 /* SCISSOR_BOX */, box);
+  r_gl.glGetFloatv(0x0C22 /* COLOR_CLEAR_VALUE */, color);
+  r_gl.glGetBooleanv(0x0C23 /* COLOR_WRITEMASK */, mask);
+  r_gl.glEnable(0x0C11);
+  r_gl.glColorMask(1, 1, 1, 1);
+  r_gl.glClearColor(0, 0, 0, 1);
+  r_gl.glScissor(0, 0, g.w, bar);
+  r_gl.glClear(0x4000 /* COLOR_BUFFER_BIT */);
+  r_gl.glScissor(0, g.h - bar, g.w, bar);
+  r_gl.glClear(0x4000 /* COLOR_BUFFER_BIT */);
+  r_gl.glClearColor(color[0], color[1], color[2], color[3]);
+  r_gl.glColorMask(mask[0], mask[1], mask[2], mask[3]);
+  r_gl.glScissor(box[0], box[1], box[2], box[3]);
+  if (!scissor) r_gl.glDisable(0x0C11);
+}
+
+// Start of each frame: clear the whole screen to black. After a swap the back
+// buffer's contents are undefined (the Adreno shows stale 256-px tiles), and
+// with a page transform Cobalt doesn't paint every pixel (bars, widescreen).
+void ClearNextFrame() {
+  int32_t fbo = 0;
+  r_gl.glGetIntegerv(0x8CA6 /* FRAMEBUFFER_BINDING */, &fbo);
+  uint8_t scissor = r_gl.glIsEnabled(0x0C11 /* SCISSOR_TEST */);
+  float color[4];
+  uint8_t mask[4];
+  r_gl.glGetFloatv(0x0C22 /* COLOR_CLEAR_VALUE */, color);
+  r_gl.glGetBooleanv(0x0C23 /* COLOR_WRITEMASK */, mask);
+  if (fbo) r_gl.glBindFramebuffer(0x8D40 /* FRAMEBUFFER */, 0);
+  if (scissor) r_gl.glDisable(0x0C11);
+  r_gl.glColorMask(1, 1, 1, 1);
+  r_gl.glClearColor(0, 0, 0, 1);
+  r_gl.glClear(0x4000 /* COLOR_BUFFER_BIT */);
+  r_gl.glClearColor(color[0], color[1], color[2], color[3]);
+  r_gl.glColorMask(mask[0], mask[1], mask[2], mask[3]);
+  if (scissor) r_gl.glEnable(0x0C11);
+  if (fbo) r_gl.glBindFramebuffer(0x8D40, fbo);
+}
+
+SbEglBoolean ShimSwapBuffers(SbEglDisplay dpy, SbEglSurface s) {
+  if (s != g.cobalt_surf) return r_egl.eglSwapBuffers(dpy, s);
+  long n = ++g_swaps;
+  static int64_t frames = 0, t0 = 0;
+  static int traced = 0;
+  if (traced < 3) { traced++; PLOG("egl: swap %d via SDL_GL_SwapBuffers on thread %ld", traced, (long)syscall(SYS_gettid)); }
+  ClearLetterboxBars();
+  OverlayDraw(g.w, g.h);  // on-screen remote, over Cobalt's frame
+  if (WantGrab(n)) GrabFrame(n);  // what the user sees
+  SDL_GL_SwapBuffers();
+  // SDL's swap may fail after the card is maximized (stale surface). Consume
+  // the error here so Cobalt doesn't see it, and pick up SDL's new surface
+  // once its event pump (below) has made it current.
+  SbEglInt32 err = r_egl.eglGetError();
+  if (err != SB_EGL_SUCCESS) {
+    static int logged = 0;
+    if (logged++ < 20) PLOG("egl: swap %ld: SDL_GL_SwapBuffers left EGL error 0x%x", n, err);
+  }
+  InputCollect();  // SDL's event pump must run where the context is current
+  RefreshSurface(err != SB_EGL_SUCCESS ? "after a failed swap" : "after event pump");
+  ClearNextFrame();
+  if (++frames == 1) PLOG("egl: first frame presented");
+  int64_t now = NowUs();
+  if (!t0) t0 = now;
+  if (now - t0 >= 30000000) {  // fps line every 30 s while rendering
+    PLOG("egl: %.1f fps over the last %.0f s", frames * 1e6 / (now - t0), (now - t0) / 1e6);
+    frames = 0;
+    t0 = now;
+  }
+  return SB_EGL_TRUE;
+}
+
+// The TouchPad's EGL sub-driver (libeglsubdrv.so) segfaults in
+// eglSwapInterval when called from Cobalt's render thread (null + 0x30, seen
+// on the device). SDL_GL_SwapBuffers already presents at the display's
+// pace, so accept the call and do nothing.
+SbEglBoolean ShimSwapInterval(SbEglDisplay, SbEglInt32 interval) {
+  static bool logged = false;
+  if (!logged) { logged = true; PLOG("egl: eglSwapInterval(%d) accepted, not passed to the driver", interval); }
+  return SB_EGL_TRUE;
+}
+
+SbEglInt32 ShimGetError() {
+  SbEglInt32 e = t_error;
+  if (e != SB_EGL_SUCCESS) { t_error = SB_EGL_SUCCESS; return e; }
+  return r_egl.eglGetError();
+}
+
+const SbGlUInt8* ShimGetString(SbGlEnum name);
+SbEglCastsToProperFunctionPointerType ShimGetProcAddress(const char* name);
+void TraceEglTable();
+
+// ---------------------------------------------------------------- GLES shims
+// GL_UNPACK_ROW_LENGTH / SKIP_ROWS / SKIP_PIXELS are GLES 3 (or
+// EXT_unpack_subimage); Cobalt sets them anyway when uploading glyphs into
+// its text atlas. The Adreno's GLES 2 driver rejects them, so the upload read
+// rows at the wrong stride: images drew, text didn't (the PS Vita port hit
+// the same and emulated it). Track them here and repack the pixels.
+constexpr SbGlEnum kUnpackRowLength = 0x0CF2, kUnpackSkipRows = 0x0CF3, kUnpackSkipPixels = 0x0CF4,
+                   kUnpackAlignment = 0x0CF5;
+struct {
+  int32_t row_length = 0, skip_rows = 0, skip_pixels = 0, alignment = 4;
+} g_unpack;  // render-thread state (Cobalt uses one context)
+
+void ShimPixelStorei(SbGlEnum pname, SbGlInt32 param) {
+  switch (pname) {
+    case kUnpackRowLength: g_unpack.row_length = param; return;
+    case kUnpackSkipRows: g_unpack.skip_rows = param; return;
+    case kUnpackSkipPixels: g_unpack.skip_pixels = param; return;
+    case kUnpackAlignment: g_unpack.alignment = param; break;
+    default: break;
+  }
+  r_gl.glPixelStorei(pname, param);
+}
+
+void ShimGetIntegerv(SbGlEnum pname, SbGlInt32* data) {
+  if (data) {
+    switch (pname) {
+      case kUnpackRowLength: *data = g_unpack.row_length; return;
+      case kUnpackSkipRows: *data = g_unpack.skip_rows; return;
+      case kUnpackSkipPixels: *data = g_unpack.skip_pixels; return;
+      default: break;
+    }
+  }
+  r_gl.glGetIntegerv(pname, data);
+}
+
+int BytesPerPixel(SbGlEnum format, SbGlEnum type) {
+  if (type == 0x8363 || type == 0x8033 || type == 0x8034) return 2;  // 565, 4444, 5551
+  switch (format) {
+    case 0x1906: case 0x1909: return 1;           // ALPHA, LUMINANCE
+    case 0x190A: return 2;                        // LUMINANCE_ALPHA
+    case 0x1907: return 3;                        // RGB
+    case 0x1908: case 0x80E1: return 4;           // RGBA, BGRA_EXT
+    default: return 0;
+  }
+}
+
+// Returns a tightly packed copy (alignment 1) when the unpack state needs
+// one, else null (upload as is).
+std::vector<uint8_t> g_repack;
+const void* Repack(int w, int h, SbGlEnum format, SbGlEnum type, const void* pixels, bool* repacked) {
+  *repacked = false;
+  if (!pixels) return pixels;
+  bool custom = (g_unpack.row_length && g_unpack.row_length != w) || g_unpack.skip_rows || g_unpack.skip_pixels;
+  if (!custom) return pixels;
+  int bpp = BytesPerPixel(format, type);
+  if (!bpp) return pixels;
+  int row_px = g_unpack.row_length ? g_unpack.row_length : w;
+  int a = g_unpack.alignment > 0 ? g_unpack.alignment : 4;
+  size_t stride = (size_t(row_px) * bpp + a - 1) / a * a;
+  const uint8_t* src = static_cast<const uint8_t*>(pixels) + size_t(g_unpack.skip_rows) * stride +
+                       size_t(g_unpack.skip_pixels) * bpp;
+  g_repack.resize(size_t(w) * h * bpp);
+  for (int y = 0; y < h; y++) memcpy(&g_repack[size_t(y) * w * bpp], src + y * stride, size_t(w) * bpp);
+  *repacked = true;
+  static int logged = 0;
+  if (logged++ < 5) PLOG("gl: repacked %dx%d upload (row length %d, skip %d/%d)", w, h, g_unpack.row_length,
+                         g_unpack.skip_rows, g_unpack.skip_pixels);
+  return g_repack.data();
+}
+
+// Diagnostic: single-channel uploads are (almost always) Skia's glyph atlas.
+void LogA8(const char* fn, int x, int y, int w, int h, SbGlEnum format, const void* p) {
+  static int logged = 0;
+  if ((format != 0x1906 && format != 0x1909) || logged >= 40) return;  // ALPHA, LUMINANCE
+  logged++;
+  int nz = 0;
+  if (p)
+    for (int i = 0; i < w * h; i++) nz += static_cast<const uint8_t*>(p)[i] != 0;
+  PLOG("gl: %s A8 %dx%d at %d,%d: %s, %d of %d pixels non-zero (row length %d, align %d)", fn, w, h, x, y,
+       p ? "data" : "no data", nz, w * h, g_unpack.row_length, g_unpack.alignment);
+}
+
+void ShimTexImage2D(SbGlEnum target, SbGlInt32 level, SbGlInt32 ifmt, SbGlSizei w, SbGlSizei h, SbGlInt32 border,
+                    SbGlEnum format, SbGlEnum type, const void* pixels) {
+  LogA8("glTexImage2D", 0, 0, w, h, format, pixels);
+  bool repacked;
+  const void* p = Repack(w, h, format, type, pixels, &repacked);
+  if (repacked) r_gl.glPixelStorei(kUnpackAlignment, 1);
+  r_gl.glTexImage2D(target, level, ifmt, w, h, border, format, type, p);
+  if (repacked) r_gl.glPixelStorei(kUnpackAlignment, g_unpack.alignment);
+}
+
+void ShimTexSubImage2D(SbGlEnum target, SbGlInt32 level, SbGlInt32 x, SbGlInt32 y, SbGlSizei w, SbGlSizei h,
+                       SbGlEnum format, SbGlEnum type, const void* pixels) {
+  LogA8("glTexSubImage2D", x, y, w, h, format, pixels);
+  bool repacked;
+  const void* p = Repack(w, h, format, type, pixels, &repacked);
+  if (repacked) r_gl.glPixelStorei(kUnpackAlignment, 1);
+  r_gl.glTexSubImage2D(target, level, x, y, w, h, format, type, p);
+  if (repacked) r_gl.glPixelStorei(kUnpackAlignment, g_unpack.alignment);
+}
+
+// The Adreno 220's GLES 2 compiler accepts default precision statements only
+// for float and int; Skia writes "precision mediump sampler2D;" into its
+// fragment shaders, which then fail to compile, so nothing Skia draws (all
+// text) appeared. GLES 2 already gives samplers a default precision (lowp),
+// so those statements are dropped before compiling.
+void ShimShaderSource(SbGlUInt32 shader, SbGlSizei count, const SbGlChar* const* strings, const SbGlInt32* lengths) {
+  std::string src;
+  for (SbGlSizei i = 0; i < count; i++) {
+    if (!strings[i]) continue;
+    if (lengths && lengths[i] >= 0) src.append(strings[i], lengths[i]);
+    else src.append(strings[i]);
+  }
+  static int rewritten = 0;
+  for (size_t pos = 0; (pos = src.find("precision ", pos)) != std::string::npos;) {
+    size_t end = src.find(';', pos);
+    if (end == std::string::npos) break;
+    std::string stmt = src.substr(pos, end - pos);
+    if (stmt.find("sampler") != std::string::npos) {
+      src.erase(pos, end + 1 - pos);
+      rewritten++;
+    } else {
+      pos = end + 1;
+    }
+  }
+  static bool logged = false;
+  if (rewritten && !logged) { logged = true; PLOG("gl: dropping sampler default-precision statements (Adreno 220)"); }
+  const SbGlChar* one = src.c_str();
+  r_gl.glShaderSource(shader, 1, &one, nullptr);
+}
+
+// Diagnostic: log shader compile / program link failures with the driver's
+// message (and the shader source), so a GLSL construct the Adreno 220's
+// GLES 2 compiler rejects shows up in the log.
+void ShimCompileShader(SbGlUInt32 shader) {
+  r_gl.glCompileShader(shader);
+  SbGlInt32 ok = 1;
+  r_gl.glGetShaderiv(shader, 0x8B81 /* COMPILE_STATUS */, &ok);
+  static int compiled = 0, failed = 0;
+  compiled++;
+  if (ok || failed >= 10) return;
+  failed++;
+  char info[1024] = "", src[4096] = "";
+  SbGlSizei n = 0;
+  r_gl.glGetShaderInfoLog(shader, sizeof info - 1, &n, info);
+  r_gl.glGetShaderSource(shader, sizeof src - 1, &n, src);
+  PLOG("gl: shader %u FAILED to compile (shader #%d): %s", shader, compiled, info);
+  PLOG("gl: source:\n%s", src);
+}
+
+void ShimLinkProgram(SbGlUInt32 program) {
+  r_gl.glLinkProgram(program);
+  SbGlInt32 ok = 1;
+  r_gl.glGetProgramiv(program, 0x8B82 /* LINK_STATUS */, &ok);
+  static int failed = 0;
+  if (ok || failed >= 10) return;
+  failed++;
+  char info[1024] = "";
+  SbGlSizei n = 0;
+  r_gl.glGetProgramInfoLog(program, sizeof info - 1, &n, info);
+  PLOG("gl: program %u FAILED to link: %s", program, info);
+}
+
+const SbGlUInt8* ShimGetString(SbGlEnum name) {
+  if (name == SB_GL_EXTENSIONS && g_cfg.filter_gl_extensions && !g_extensions.empty())
+    return reinterpret_cast<const SbGlUInt8*>(g_extensions.c_str());
+  return r_gl.glGetString(name);
+}
+
+// Extensions that need no entry points, or whose entry points the driver
+// exports, and that Cobalt's renderer / Skia can use. The rest (AMD, QCOM,
+// NV_fence, OES_texture_3D, program binaries...) would make Skia look up
+// functions it doesn't need, and one missing pointer invalidates its whole
+// GL interface (the Vita port hit exactly that).
+const char* kKeepExtensions[] = {
+    "GL_OES_rgb8_rgba8", "GL_OES_packed_depth_stencil", "GL_OES_depth24", "GL_OES_depth_texture",
+    "GL_EXT_texture_format_BGRA8888", "GL_OES_texture_npot", "GL_OES_standard_derivatives",
+    "GL_OES_EGL_image", "GL_OES_EGL_image_external", "GL_OES_element_index_uint",
+    "GL_OES_fragment_precision_high", "GL_OES_texture_half_float", "GL_OES_texture_half_float_linear",
+    "GL_OES_texture_float", "GL_EXT_texture_filter_anisotropic", "GL_OES_compressed_ETC1_RGB8_texture",
+    "GL_OES_fbo_render_mipmap",
+};
+
+void BuildExtensionList() {
+  const char* all = reinterpret_cast<const char*>(r_gl.glGetString(SB_GL_EXTENSIONS));
+  if (!all) return;
+  std::string a = std::string(" ") + all + " ", kept, dropped;
+  std::string hide = "," + g_cfg.gl_hide_extensions + ",";
+  for (const char* e : kKeepExtensions) {
+    if (hide.find(std::string(",") + e + ",") != std::string::npos) { dropped += std::string(e) + " "; continue; }
+    if (a.find(std::string(" ") + e + " ") != std::string::npos) kept += std::string(e) + " ";
+  }
+  if (!dropped.empty()) PLOG("gl: hidden by config: %s", dropped.c_str());
+  g_extensions = kept;
+  PLOG("gl: advertising %s", kept.c_str());
+}
+
+// ---------------------------------------------------------------- SDL's own EGL calls
+// Palm SDL dlopen()s libEGL and looks its functions up with dlsym(). As a
+// webOS card, SDL replaces its window surface after launch and swaps the new
+// one, which Cobalt never made current (EGL_BAD_SURFACE on every swap, black
+// screen). The executable exports dlsym (see Makefile), so libSDL's lookups
+// come here: SDL gets wrappers that record the surface it creates, makes
+// current and swaps; Cobalt's window handle is then mapped to that surface.
+using DlsymFn = void* (*)(void*, const char*);
+DlsymFn RealDlsym() {
+  static DlsymFn real = reinterpret_cast<DlsymFn>(dlvsym(RTLD_NEXT, "dlsym", "GLIBC_2.4"));
+  return real;
+}
+
+SbEglSurface (*sdl_create_ws)(SbEglDisplay, SbEglConfig, SbEglNativeWindowType, const SbEglInt32*);
+SbEglBoolean (*sdl_make_current)(SbEglDisplay, SbEglSurface, SbEglSurface, SbEglContext);
+SbEglBoolean (*sdl_swap)(SbEglDisplay, SbEglSurface);
+SbEglBoolean (*sdl_destroy_surface)(SbEglDisplay, SbEglSurface);
+
+SbEglSurface SdlCreateWindowSurface(SbEglDisplay d, SbEglConfig c, SbEglNativeWindowType w, const SbEglInt32* a) {
+  SbEglSurface s = sdl_create_ws(d, c, w, a);
+  PLOG("sdl-egl: eglCreateWindowSurface(win %p) -> %p on thread %ld", (void*)w, s, (long)syscall(SYS_gettid));
+  if (s) g_sdl_surf = s;
+  return s;
+}
+SbEglBoolean SdlMakeCurrent(SbEglDisplay d, SbEglSurface dr, SbEglSurface rd, SbEglContext c) {
+  SbEglBoolean ok = sdl_make_current(d, dr, rd, c);
+  static int logged = 0;
+  if (logged++ < 20) PLOG("sdl-egl: eglMakeCurrent(%p, ctx %p) = %u on thread %ld", dr, c, ok, (long)syscall(SYS_gettid));
+  return ok;
+}
+SbEglBoolean SdlSwap(SbEglDisplay d, SbEglSurface s) {
+  SbEglBoolean ok = sdl_swap(d, s);
+  static int logged = 0;
+  if (logged++ < 6 || (!ok && logged < 30))
+    PLOG("sdl-egl: eglSwapBuffers(%p) = %u (current %p)", s, ok, r_egl.eglGetCurrentSurface(SB_EGL_DRAW));
+  return ok;
+}
+SbEglBoolean SdlDestroySurface(SbEglDisplay d, SbEglSurface s) {
+  PLOG("sdl-egl: eglDestroySurface(%p)", s);
+  if (s == g_sdl_surf) g_sdl_surf = nullptr;
+  return sdl_destroy_surface(d, s);
+}
+
+}  // namespace
+
+extern "C" __attribute__((visibility("default"))) void* dlsym(void* handle, const char* name) {
+  void* p = RealDlsym()(handle, name);
+  if (!p) return p;
+#define WRAP(n, store, fn) \
+  if (!strcmp(name, n)) { store = reinterpret_cast<decltype(store)>(p); return reinterpret_cast<void*>(fn); }
+  WRAP("eglCreateWindowSurface", sdl_create_ws, SdlCreateWindowSurface)
+  WRAP("eglMakeCurrent", sdl_make_current, SdlMakeCurrent)
+  WRAP("eglSwapBuffers", sdl_swap, SdlSwap)
+  WRAP("eglDestroySurface", sdl_destroy_surface, SdlDestroySurface)
+#undef WRAP
+  return p;
+}
+
+namespace {
+
+// ---------------------------------------------------------------- tables
+void* Sym(void* lib, const char* name) {
+  void* p = lib ? RealDlsym()(lib, name) : nullptr;
+  if (!p && r_egl.eglGetProcAddress) p = reinterpret_cast<void*>(r_egl.eglGetProcAddress(name));
+  return p;
+}
+
+bool LoadTables() {
+  g_egl_lib = dlopen("libEGL.so", RTLD_NOW | RTLD_GLOBAL);
+  g_gl_lib = dlopen("libGLESv2.so", RTLD_NOW | RTLD_GLOBAL);
+  if (!g_egl_lib || !g_gl_lib) {
+    PLOG("gl: dlopen failed: %s", dlerror());
+    return false;
+  }
+  r_egl.eglGetProcAddress = reinterpret_cast<decltype(r_egl.eglGetProcAddress)>(RealDlsym()(g_egl_lib, "eglGetProcAddress"));
+  int missing = 0;
+  std::string miss;
+#define X(n) \
+  r_egl.n = reinterpret_cast<decltype(r_egl.n)>(Sym(g_egl_lib, #n)); \
+  if (!r_egl.n) { missing++; miss += #n " "; }
+#include "egl_members.inc"
+#undef X
+  PLOG("gl: EGL table: %d of %zu entries missing (EGL 1.5 ones are expected): %s", missing,
+       sizeof(SbEglInterface) / sizeof(void*), miss.c_str());
+  // EGL 1.5 entries take 64-bit SbEglAttrib, where the device's EGLAttrib is
+  // 32-bit: never pass them through even if a driver exported them.
+  r_egl.eglCreateSync = nullptr; r_egl.eglDestroySync = nullptr; r_egl.eglClientWaitSync = nullptr;
+  r_egl.eglGetSyncAttrib = nullptr; r_egl.eglCreateImage = nullptr; r_egl.eglDestroyImage = nullptr;
+  r_egl.eglGetPlatformDisplay = nullptr; r_egl.eglCreatePlatformWindowSurface = nullptr;
+  r_egl.eglCreatePlatformPixmapSurface = nullptr; r_egl.eglWaitSync = nullptr;
+  missing = 0;
+  miss.clear();
+#define X(n) \
+  r_gl.n = reinterpret_cast<decltype(r_gl.n)>(Sym(g_gl_lib, #n)); \
+  if (!r_gl.n) { missing++; if (missing <= 12) miss += #n " "; }
+#include "gles_members.inc"
+#undef X
+  PLOG("gl: GLES table: %d of %zu entries missing (ES3-only ones are expected), e.g. %s", missing,
+       sizeof(SbGlesInterface) / sizeof(void*), miss.c_str());
+
+  g_egl = r_egl;
+  g_egl.eglGetDisplay = ShimGetDisplay;
+  g_egl.eglInitialize = ShimInitialize;
+  g_egl.eglTerminate = ShimTerminate;
+  g_egl.eglChooseConfig = ShimChooseConfig;
+  g_egl.eglCreateWindowSurface = ShimCreateWindowSurface;
+  g_egl.eglDestroySurface = ShimDestroySurface;
+  g_egl.eglCreateContext = ShimCreateContext;
+  g_egl.eglDestroyContext = ShimDestroyContext;
+  g_egl.eglSwapBuffers = ShimSwapBuffers;
+  g_egl.eglGetError = ShimGetError;
+  g_egl.eglGetProcAddress = ShimGetProcAddress;
+  g_egl.eglSwapInterval = ShimSwapInterval;
+  g_egl.eglMakeCurrent = ShimMakeCurrent;
+  g_egl.eglQuerySurface = ShimQuerySurface;
+  g_egl.eglSurfaceAttrib = ShimSurfaceAttrib;
+  g_gl = r_gl;
+  g_gl.glGetString = ShimGetString;
+  g_gl.glPixelStorei = ShimPixelStorei;
+  g_gl.glGetIntegerv = ShimGetIntegerv;
+  g_gl.glTexImage2D = ShimTexImage2D;
+  g_gl.glTexSubImage2D = ShimTexSubImage2D;
+  g_gl.glCompileShader = ShimCompileShader;
+  g_gl.glShaderSource = ShimShaderSource;
+  g_gl.glLinkProgram = ShimLinkProgram;
+  if (g_cfg.egl_trace) TraceEglTable();
+  return true;
+}
+
+SbEglCastsToProperFunctionPointerType ShimGetProcAddress(const char* name) {
+  void* p = nullptr;
+  if (!name) return nullptr;
+  // Our own shims first, so Cobalt can't sidestep them through a lookup.
+  static const struct { const char* n; void* f; } kOwn[] = {
+      {"eglGetDisplay", (void*)ShimGetDisplay}, {"eglInitialize", (void*)ShimInitialize},
+      {"eglTerminate", (void*)ShimTerminate}, {"eglChooseConfig", (void*)ShimChooseConfig},
+      {"eglCreateWindowSurface", (void*)ShimCreateWindowSurface}, {"eglDestroySurface", (void*)ShimDestroySurface},
+      {"eglCreateContext", (void*)ShimCreateContext}, {"eglDestroyContext", (void*)ShimDestroyContext},
+      {"eglSwapBuffers", (void*)ShimSwapBuffers}, {"eglGetError", (void*)ShimGetError},
+      {"eglGetProcAddress", (void*)ShimGetProcAddress}, {"glGetString", (void*)ShimGetString},
+      {"eglSwapInterval", (void*)ShimSwapInterval}, {"glPixelStorei", (void*)ShimPixelStorei},
+      {"glGetIntegerv", (void*)ShimGetIntegerv}, {"glTexImage2D", (void*)ShimTexImage2D},
+      {"glTexSubImage2D", (void*)ShimTexSubImage2D}, {"glCompileShader", (void*)ShimCompileShader}, {"glShaderSource", (void*)ShimShaderSource},
+      {"glLinkProgram", (void*)ShimLinkProgram}, {"eglMakeCurrent", (void*)ShimMakeCurrent},
+      {"eglQuerySurface", (void*)ShimQuerySurface}, {"eglSurfaceAttrib", (void*)ShimSurfaceAttrib},
+  };
+  for (auto& o : kOwn)
+    if (!strcmp(o.n, name)) p = o.f;
+  if (!p) p = Sym(!strncmp(name, "egl", 3) ? g_egl_lib : g_gl_lib, name);
+  static int logged = 0;
+  if (g_cfg.gl_trace || (!p && logged < 60)) {
+    logged++;
+    PLOG("gl: getProcAddress(%s) -> %s", name, p ? "ok" : "MISSING");
+  }
+  return reinterpret_cast<SbEglCastsToProperFunctionPointerType>(p);
+}
+
+// ---------------------------------------------------------------- EGL call trace
+// Every EGL entry Cobalt gets can be wrapped to log its calls (thread, name,
+// arguments as words, result), so a crash inside the driver names the call
+// that led there. Only the first kTraceCalls calls: Cobalt makes its context
+// current every frame.
+constexpr int kTraceCalls = 300;
+std::atomic<int> g_trace_n{0};
+const char* g_trace_names[64];
+void* g_trace_real[64];
+
+template <typename T> unsigned long Word(T v) {
+  if constexpr (std::is_pointer_v<T>) return reinterpret_cast<unsigned long>(v);
+  else return static_cast<unsigned long>(v);
+}
+
+template <int I, typename R, typename... A>
+R Traced(A... a) {
+  int n = g_trace_n++;
+  bool log = n < kTraceCalls;
+  if (log) {
+    char args[160] = "";
+    size_t used = 0;
+    ((used += snprintf(args + used, used < sizeof args ? sizeof args - used : 0, "%lx ", Word(a))), ...);
+    PLOG("egl> [%ld] %s(%s)", (long)syscall(SYS_gettid), g_trace_names[I], args);
+  }
+  auto f = reinterpret_cast<R (*)(A...)>(g_trace_real[I]);
+  if constexpr (std::is_void_v<R>) {
+    f(a...);
+  } else {
+    R r = f(a...);
+    if (log) PLOG("egl< %s = %lx", g_trace_names[I], Word(r));
+    return r;
+  }
+}
+
+template <int I, typename R, typename... A>
+auto MakeTraced(R (*f)(A...), const char* name) -> R (*)(A...) {
+  static_assert(I < 64, "trace slots");
+  if (!f) return nullptr;
+  g_trace_real[I] = reinterpret_cast<void*>(f);
+  g_trace_names[I] = name;
+  return &Traced<I, R, A...>;
+}
+
+void TraceEglTable() {
+#define X(n) g_egl.n = MakeTraced<__COUNTER__ - kCounterBase>(g_egl.n, #n);
+  constexpr int kCounterBase = __COUNTER__ + 1;
+#include "egl_members.inc"
+#undef X
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------- display init
+bool DisplayInit() {
+  PDL_Err pe = PDL_Init(0);
+  if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+    PLOG("display: SDL_Init failed: %s", SDL_GetError());
+    return false;
+  }
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+  SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+  SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+  // SDL_FULLSCREEN matters for a card app: the Warzone 2100 / emu7800 PDK
+  // ports found GL needs SDL_OPENGL | SDL_FULLSCREEN after PDL_Init.
+  SDL_Surface* screen = SDL_SetVideoMode(0, 0, 32, SDL_OPENGL | SDL_FULLSCREEN);
+  if (!screen) {
+    PLOG("display: SetVideoMode with stencil failed (%s), retrying without", SDL_GetError());
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
+    screen = SDL_SetVideoMode(0, 0, 32, SDL_OPENGL | SDL_FULLSCREEN);
+  }
+  if (!screen) {
+    PLOG("display: SDL_SetVideoMode failed: %s", SDL_GetError());
+    return false;
+  }
+  g.w = screen->w;
+  g.h = screen->h;
+  PDL_ScreenTimeoutEnable(PDL_FALSE);  // video playback must not dim the screen
+  SDL_ShowCursor(SDL_DISABLE);
+  if (!LoadTables()) return false;
+
+  g.dpy = r_egl.eglGetCurrentDisplay();
+  g.ctx = r_egl.eglGetCurrentContext();
+  g.surf = r_egl.eglGetCurrentSurface(SB_EGL_DRAW);
+  g.cobalt_surf = g.surf;
+  r_egl.eglQueryContext(g.dpy, g.ctx, SB_EGL_CONFIG_ID, &g.cfg_id);
+  SbEglConfig cfgs[64];
+  SbEglInt32 n = 0;
+  r_egl.eglGetConfigs(g.dpy, cfgs, 64, &n);
+  for (int i = 0; i < n; i++)
+    if (ConfigId(cfgs[i]) == g.cfg_id) g.cfg = cfgs[i];
+  PLOG("display: %dx%d PDL_Init=%d dpy=%p ctx=%p surf=%p config=%d (%s)", g.w, g.h, pe, g.dpy, g.ctx, g.surf,
+       g.cfg_id, g.cfg ? "found" : "NOT FOUND");
+  PLOG("gl: %s / %s / %s", r_gl.glGetString(0x1F00), r_gl.glGetString(0x1F01), r_gl.glGetString(SB_GL_VERSION));
+  if (!g.dpy || !g.ctx || !g.surf || !g.cfg) return false;
+  BuildExtensionList();
+
+  // Black screen right away, then hand the context over to Cobalt's render
+  // thread (it makes it current there).
+  r_gl.glClearColor(0, 0, 0, 1);
+  r_gl.glClear(SB_GL_COLOR_BUFFER_BIT);
+  SDL_GL_SwapBuffers();
+  r_egl.eglMakeCurrent(g.dpy, nullptr, nullptr, nullptr);
+  return true;
+}
+
+void DisplayShutdown() {
+  PDL_Quit();
+  SDL_Quit();
+}
+
+long DisplaySwapCount() { return g_swaps; }
+const SbGlesInterface* RealGles() { return &r_gl; }
+bool GlContextCurrent() { return r_egl.eglGetCurrentContext && r_egl.eglGetCurrentContext() != nullptr; }
+int DisplayWidth() { return g.w; }
+int LayoutWidth() { return g_cfg.ui_fit == "crop" ? (g.h * 16 + 8) / 9 : g.w; }
+
+// Page -> screen transform (screen = s * page + offset), crop mode only:
+//  - full-screen video, or the user's widescreen choice: the whole 16:9 page
+//    scaled down to the screen width, with bars above and below;
+//  - otherwise the crop, zoomed slightly (crop_zoom) and shifted up/left so
+//    YouTube's left menu and the account icon sit near the screen's corner.
+// (Formerly held off during start-up to dodge a doubled transform; the real
+// cause was the browser thread's query, see extensions.cc.)
+constexpr long kTransformAfterSwaps = 0;
+bool TransformAllowed() { return g_swaps >= kTransformAfterSwaps; }
+
+bool WantedRootTransform(RootTransform* t) {
+  if (LayoutWidth() == g.w || !TransformAllowed()) return false;
+  if (PlayerVideoActive() || OverlayWidescreen()) {
+    t->s = static_cast<float>(g.w) / LayoutWidth();
+    t->ox = 0;
+    t->oy = (g.h - g.h * t->s) / 2;
+    return true;
+  }
+  if (g_cfg.crop_zoom <= 1.f && g_cfg.crop_left <= 0) return false;
+  t->s = g_cfg.crop_zoom > 1.f ? g_cfg.crop_zoom : 1.f;
+  t->ox = -g_cfg.crop_left;
+  t->oy = g.h - g.h * t->s;  // the page's bottom edge stays on the screen's
+  return true;
+}
+
+// What Cobalt was last told by RenderRootTransform. Cobalt asks only now and
+// then (not every frame), so the bars and touch mapping follow this, not the
+// current video state.
+pthread_mutex_t g_xf_mu = PTHREAD_MUTEX_INITIALIZER;
+RootTransform g_applied = {1, 0, 0};
+bool g_applied_on = false;
+void NoteRootTransform(bool on, const RootTransform& t) {
+  pthread_mutex_lock(&g_xf_mu);
+  bool changed = on != g_applied_on || (on && (t.s != g_applied.s || t.ox != g_applied.ox || t.oy != g_applied.oy));
+  g_applied_on = on;
+  if (on) g_applied = t;
+  pthread_mutex_unlock(&g_xf_mu);
+  if (changed) {
+    if (on) PLOG("display: page transform scale %.3f offset %.1f,%.1f (swap %ld)", t.s, t.ox, t.oy, (long)g_swaps);
+    else PLOG("display: page transform off (swap %ld)", (long)g_swaps);
+  }
+}
+bool AppliedRootTransform(RootTransform* t) {
+  pthread_mutex_lock(&g_xf_mu);
+  bool on = g_applied_on;
+  if (on) *t = g_applied;
+  pthread_mutex_unlock(&g_xf_mu);
+  return on;
+}
+// Cobalt asks for the page transform only when it has a new frame to lay
+// out, so after the user switches crop <-> widescreen on a still page,
+// window-size events make it lay out and ask again.
+void RequestPageTransformUpdate() {
+  if (!g_window.magic) return;
+  SbEventWindowSizeChangedData d = {};
+  d.window = &g_window;
+  SbWindowGetSize(&g_window, &d.size);
+  // Cobalt ignores a size it already has, so nudge it by a pixel and back.
+  d.size.height -= 1;
+  SendEvent(kSbEventTypeWindowSizeChanged, &d);
+  d.size.height += 1;
+  SendEvent(kSbEventTypeWindowSizeChanged, &d);
+}
+int DisplayHeight() { return g.h; }
+SbWindow CurrentWindow() { return g_window.magic ? &g_window : kSbWindowInvalid; }
+
+// ---------------------------------------------------------------- Starboard API
+extern "C" {
+const SbEglInterface* SbGetEglInterface() {
+  SbPlatformNoteCall("SbGetEglInterface", "");
+  return &g_egl;
+}
+const SbGlesInterface* SbGetGlesInterface() { return &g_gl; }
+
+void SbWindowSetDefaultOptions(SbWindowOptions* options) {
+  if (!options) return;
+  memset(options, 0, sizeof *options);
+  options->size.width = LayoutWidth();
+  options->size.height = g.h;
+  options->size.video_pixel_ratio = 1.f;
+  options->windowed = false;
+}
+SbWindow SbWindowCreate(const SbWindowOptions* options) {
+  PLOG("window: SbWindowCreate(%dx%d) -> %dx%d full screen", options ? options->size.width : 0,
+       options ? options->size.height : 0, g.w, g.h);
+  SbPlatformNoteCall("SbWindowCreate", "");
+  g_window.magic = 0x57454253;
+  return &g_window;
+}
+bool SbWindowDestroy(SbWindow window) {
+  if (window != &g_window) return false;
+  PLOG("window: SbWindowDestroy");
+  g_window.magic = 0;
+  return true;
+}
+bool SbWindowGetSize(SbWindow window, SbWindowSize* size) {
+  if (window != &g_window || !size) return false;
+  size->width = LayoutWidth();
+  size->height = g.h;
+  size->video_pixel_ratio = 1.f;
+  return true;
+}
+float SbWindowGetDiagonalSizeInInches(SbWindow) { return 9.7f; }
+void* SbWindowGetPlatformHandle(SbWindow window) {
+  // Cobalt passes this to eglCreateWindowSurface, which maps it to SDL's
+  // surface anyway; it only has to be non-null.
+  return window == &g_window ? static_cast<void*>(&g_window) : nullptr;
+}
+}  // extern "C"
