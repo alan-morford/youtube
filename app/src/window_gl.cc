@@ -26,7 +26,9 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -290,6 +292,51 @@ void ClearNextFrame() {
   if (fbo) r_gl.glBindFramebuffer(0x8D40, fbo);
 }
 
+// Is YouTube on its search page? Asked by the keyboard button (input.cc) and
+// answered from the next frame Cobalt draws. YouTube TV tells the platform
+// nothing about its pages, but the search page's text box is unmistakable:
+// a flat grey (or, focused, white) bar across the top, page y 48..97 in the
+// 1365-wide layout, from x 111 to 866 (signed in, with the left rail) or 908
+// (guest, no rail). The home page's box ends at 623, and with the left menu
+// open the menu covers x 300. Rows 54 and 91 stay clear of the typed text;
+// row 110, just below the box, is the page background.
+std::atomic<int> g_search_probe{0};  // 0 idle, 1 asked, else 2 + LooksLikeSearchPage()
+
+int LooksLikeSearchPage() {  // 0 no, 1 search page, 3 with its SEARCH button
+  RootTransform t = {1, 0, 0};
+  AppliedRootTransform(&t);
+  float k = LayoutWidth() / 1365.f;  // page px per design px
+  auto read = [&](float x, float y, uint8_t* out) {
+    int sx = static_cast<int>((x * k) * t.s + t.ox), sy = static_cast<int>((y * k) * t.s + t.oy);
+    if (sx < 0 || sy < 0 || sx >= g.w || sy >= g.h) return false;
+    r_gl.glReadPixels(sx, g.h - 1 - sy, 1, 1, 0x1908 /* GL_RGBA */, 0x1401 /* GL_UNSIGNED_BYTE */, out);
+    return true;
+  };
+  auto diff = [](const uint8_t* a, const uint8_t* b) {
+    int d = 0;
+    for (int i = 0; i < 3; i++) d = std::max(d, std::abs(int(a[i]) - int(b[i])));
+    return d;
+  };
+  uint8_t box[4], gap[4], c[4];
+  if (!read(300, 54, box) || !read(600, 110, gap)) return false;
+  if (diff(box, gap) < 16) return false;  // no bar there
+  if (std::abs(int(box[0]) - int(box[1])) > 10 || std::abs(int(box[1]) - int(box[2])) > 10) return false;  // not grey
+  for (float y : {54.f, 91.f})
+    for (float x : {300.f, 600.f, 700.f, 780.f, 850.f})
+      if (!read(x, y, c) || diff(c, box) > 8) return false;
+  for (float x : {300.f, 850.f})
+    if (!read(x, 110, c) || diff(c, gap) > 8) return false;
+  // The letter grid's SEARCH button (both layouts): x 728..820, y 312..350,
+  // grey or (focused) white, with background around it.
+  uint8_t btn[4];
+  if (!read(736, 316, btn) || diff(btn, gap) < 16) return 1;
+  for (auto xy : {std::make_pair(812.f, 316.f), std::make_pair(736.f, 344.f), std::make_pair(812.f, 344.f)})
+    if (!read(xy.first, xy.second, c) || diff(c, btn) > 8) return 1;
+  for (auto xy : {std::make_pair(774.f, 302.f), std::make_pair(774.f, 358.f), std::make_pair(722.f, 330.f), std::make_pair(830.f, 330.f)})
+    if (!read(xy.first, xy.second, c) || diff(c, gap) > 8) return 1;
+  return 3;
+}
+
 SbEglBoolean ShimSwapBuffers(SbEglDisplay dpy, SbEglSurface s) {
   if (s != g.cobalt_surf) return r_egl.eglSwapBuffers(dpy, s);
   long n = ++g_swaps;
@@ -297,6 +344,11 @@ SbEglBoolean ShimSwapBuffers(SbEglDisplay dpy, SbEglSurface s) {
   static int traced = 0;
   if (traced < 3) { traced++; PLOG("egl: swap %d via SDL_GL_SwapBuffers on thread %ld", traced, (long)syscall(SYS_gettid)); }
   ClearLetterboxBars();
+  if (g_search_probe == 1) {  // before the remote is drawn over the page
+    int v = LooksLikeSearchPage();
+    PLOG("display: search page %s", v == 3 ? "showing, with its SEARCH button" : v ? "showing" : "not showing");
+    g_search_probe = 2 + v;
+  }
   OverlayDraw(g.w, g.h);  // on-screen remote, over Cobalt's frame
   if (WantGrab(n)) GrabFrame(n);  // what the user sees
   SDL_GL_SwapBuffers();
@@ -311,7 +363,9 @@ SbEglBoolean ShimSwapBuffers(SbEglDisplay dpy, SbEglSurface s) {
   InputCollect();  // SDL's event pump must run where the context is current
   RefreshSurface(err != SB_EGL_SUCCESS ? "after a failed swap" : "after event pump");
   ClearNextFrame();
-  if (++frames == 1) PLOG("egl: first frame presented");
+  static bool first = true;
+  if (first) { first = false; PLOG("egl: first frame presented"); }
+  frames++;
   int64_t now = NowUs();
   if (!t0) t0 = now;
   if (now - t0 >= 30000000) {  // fps line every 30 s while rendering
@@ -877,6 +931,13 @@ void RequestPageTransformUpdate() {
   SendEvent(kSbEventTypeWindowSizeChanged, &d);
   d.size.height += 1;
   SendEvent(kSbEventTypeWindowSizeChanged, &d);
+}
+void AskSearchPage() { g_search_probe = 1; }
+int SearchPageAnswer() {
+  int v = g_search_probe;
+  if (v < 2) return -1;
+  g_search_probe = 0;
+  return v - 2;
 }
 int DisplayHeight() { return g.h; }
 SbWindow CurrentWindow() { return g_window.magic ? &g_window : kSbWindowInvalid; }

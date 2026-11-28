@@ -102,6 +102,10 @@ bool WantedRootTransform(RootTransform* t);   // false = identity
 void NoteRootTransform(bool on, const RootTransform& t);  // what Cobalt was told
 bool AppliedRootTransform(RootTransform* t);
 void RequestPageTransformUpdate();  // main thread
+// Is YouTube's search page showing? Ask, then poll: -1 until the next frame
+// has been checked, then (once) 0 no, 1 yes, 3 yes and its SEARCH button too.
+void AskSearchPage();
+int SearchPageAnswer();
 bool TransformAllowed();
 bool OnMainThread();  // main.cc: Cobalt's browser thread (SbEventHandle runs here)            // startup frames are done
 bool PlayerVideoActive();  // player.cc: a video is presenting frames

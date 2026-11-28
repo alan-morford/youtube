@@ -84,9 +84,61 @@ struct RemoteFinger {
 
 void RunSearchMacro();
 
+// Keyboard button: first look at the next frame. Already on the search page,
+// the keys would pick a suggestion, so just bring up the webOS keyboard.
+// Enter on the webOS keyboard also looks first: YouTube's focus is on the
+// suggestions, so Return would open one; on the search page the grid's SEARCH
+// button is tapped instead, which searches for what was typed.
+enum KbAsk { kAskNone, kAskButton, kAskEnter };
+KbAsk g_kb_ask = kAskNone;
+int64_t g_kb_deadline = 0;  // waiting for the search-page answer until then
+void AskThenAct(KbAsk what) {
+  AskSearchPage();
+  g_kb_ask = what;
+  g_kb_deadline = NowUs() + 600000;
+  g_last_input_us = NowUs();  // keeps frames coming, so one gets checked
+}
+void KeyboardButton() {
+  if (PlayerVideoActive()) {  // watching: certainly not on the search page
+    RunSearchMacro();
+    return;
+  }
+  AskThenAct(kAskButton);
+}
+// Page coordinates of the design-layout point (x, y): see LooksLikeSearchPage.
+void TapDesign(float x, float y) {
+  float k = LayoutWidth() / 1365.f;
+  SendPointer(kSbInputEventTypePress, x * k, y * k);
+  SendPointer(kSbInputEventTypeUnpress, x * k, y * k);
+}
+void KeyboardTick() {
+  if (g_kb_ask == kAskNone) return;
+  int a = SearchPageAnswer();
+  if (a < 0 && NowUs() < g_kb_deadline) {
+    g_last_input_us = NowUs();
+    return;
+  }
+  KbAsk what = g_kb_ask;
+  g_kb_ask = kAskNone;
+  if (a < 0) PLOG("input: no frame to check for the search page");
+  if (what == kAskButton) {
+    if (a > 0) {
+      PLOG("input: keyboard on the search page");
+      OskShow();
+    } else {
+      RunSearchMacro();
+    }
+  } else if (a == 3) {
+    PLOG("input: Enter on the search page: SEARCH button");
+    TapDesign(774, 331);
+  } else {
+    SendKey(kSbKeyReturn);
+  }
+}
+
 void RemotePress(OverlayKey k) {
   if (k == kOverlayKeyboard) {
-    RunSearchMacro();
+    KeyboardButton();
     return;
   }
   if (k == kOverlayBack) OskHide();
@@ -240,7 +292,19 @@ SbKey MapKey(SDLKey k) {
 
 void Key(const SDL_KeyboardEvent& e) {
   g_last_input_us = NowUs();
-  if (e.type == SDL_KEYDOWN && (e.keysym.sym == SDLK_RETURN || e.keysym.sym == SDLK_ESCAPE)) OskHide();
+  bool enter = e.keysym.sym == SDLK_RETURN || e.keysym.sym == SDLK_KP_ENTER;
+  static bool osk_enter = false;  // this Enter came from the webOS keyboard
+  if (e.type == SDL_KEYDOWN && enter && OskActive()) {
+    osk_enter = true;
+    OskHide();
+    AskThenAct(kAskEnter);  // Return or the SEARCH button, see KeyboardTick
+    return;
+  }
+  if (e.type == SDL_KEYUP && enter && osk_enter) {
+    osk_enter = false;
+    return;
+  }
+  if (e.type == SDL_KEYDOWN && e.keysym.sym == SDLK_ESCAPE) OskHide();
   SbKey key = MapKey(e.keysym.sym);
   if (key == kSbKeyUnknown && !e.keysym.unicode) return;
   SbInputData d = {};
@@ -474,6 +538,11 @@ void ScriptTick() {
 bool InputPump() {
   ScriptTick();
   RemoteTick();
+  KeyboardTick();
+  if (OskActive() && PlayerVideoActive()) {  // a video started (picked from search, ...)
+    PLOG("input: video started: hiding the webOS keyboard");
+    OskHide();
+  }
   std::vector<SDL_Event> events;
   pthread_mutex_lock(&g_q_mu);
   events.swap(g_queue);

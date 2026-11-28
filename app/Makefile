@@ -1,5 +1,5 @@
 # vitayt app: YouTube on TV for the HP TouchPad (webOS 3.x PDK).
-#   source ~/webos-yt-work/env.sh && make -C app ipk  -> ~/webos-yt-work/out/com.youtube.touchpad_0.1.0.ipk
+#   source ~/webos-yt-work/env.sh && make -C app ipk  -> ~/webos-yt-work/out/com.youtube.touchpad_0.2.0.ipk
 # Needs toolchain/setup.sh (sysroot, cross g++, PDK) and spike S3's downloads
 # (Evergreen .crx + Starboard headers: spikes/s3-evergreen-load/fetch-evergreen.sh).
 ifndef SYSROOT
@@ -20,7 +20,7 @@ CROSS_PREFIX ?= arm-linux-gnueabi-
 APP_GLIBC := /media/cryptofs/apps/usr/palm/applications/$(APP_ID)/glibc
 GLIBC_LIBS := ld-linux.so.3 libc.so.6 libm.so.6 libpthread.so.0 libdl.so.2 librt.so.1 \
               libresolv.so.2 libnss_dns.so.2 libnss_files.so.2
-VERSION  ?= 0.1.0
+VERSION  ?= 0.2.0
 
 REPO     := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 SPIKECOM := $(REPO)/spikes/common

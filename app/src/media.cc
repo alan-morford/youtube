@@ -7,8 +7,13 @@
 // ceiling is 480p (config max_video_height=360 for less CPU). No VP9/AV1, no
 // DRM (no Widevine on webOS 3). The SbAudioSink API stays unsupported: the
 // player writes PCM straight to SDL audio.
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <algorithm>
+#include <set>
+#include <string>
 
 #include "platform.h"
 #include "starboard/audio_sink.h"
@@ -35,16 +40,29 @@ SbMediaSupportType SbMediaCanPlayMimeAndKeySystem(const char* mime, const char* 
     bool aac = strstr(mime, "audio/mp4") && (!has_codecs || strstr(mime, "mp4a.40"));
     bool opus = strstr(mime, "audio/webm") && strstr(mime, "opus");
     int w = Param(mime, "width="), h = Param(mime, "height="), fps = Param(mime, "framerate=");
+    // Sizes are checked orientation-free: a portrait video (Shorts, 480x854)
+    // decodes like its landscape twin. With only one side given, it is taken
+    // as a landscape probe. Up to 360p may run at 60 fps (about the pixel
+    // rate of 480p30): some videos have no 30 fps H.264 version at all, and
+    // refusing every format makes YouTube say "format not supported".
     int max_h = g_cfg.max_video_height, max_w = max_h * 16 / 9 + 2;
-    if (h264 && w <= max_w && h <= max_h && fps <= 30 && !strstr(mime, "decode-to-texture=false") &&
+    int lo = (w && h) ? std::min(w, h) : h, hi = (w && h) ? std::max(w, h) : w;
+    int max_fps = (lo && lo <= 360 && hi <= 642) ? 60 : 30;
+    if (h264 && hi <= max_w && lo <= max_h && fps <= max_fps && !strstr(mime, "decode-to-texture=false") &&
         !strstr(mime, "cryptoblockformat") && !strstr(mime, "eotf=smpte") && !strstr(mime, "eotf=arib"))
       r = kSbMediaSupportTypeProbably;
     int ch = Param(mime, "channels=");
     if ((aac || opus) && ch <= 2) r = kSbMediaSupportTypeProbably;
   }
-  static int logged = 0;
-  if (logged++ < 40) PLOG("media: can play '%s' key_system='%s'? %s", mime, key_system ? key_system : "",
-                          r == kSbMediaSupportTypeProbably ? "yes" : "no");
+  // Each distinct query once (YouTube repeats them per video).
+  static std::set<std::string> seen;
+  static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+  pthread_mutex_lock(&mu);
+  bool fresh = seen.size() < 300 && seen.insert(std::string(mime) + "|" + (key_system ? key_system : "")).second;
+  pthread_mutex_unlock(&mu);
+  if (fresh)
+    PLOG("media: can play '%s' key_system='%s'? %s", mime, key_system ? key_system : "",
+         r == kSbMediaSupportTypeProbably ? "yes" : "no");
   return r;
 }
 bool SbMediaGetAudioConfiguration(int index, SbMediaAudioConfiguration* out) {
