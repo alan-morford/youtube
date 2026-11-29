@@ -2,6 +2,36 @@
 
 *27 Nov 2026 · target: HP TouchPad "topaz", webOS CE 3.2.0 (system glibc 2.8) · status: all five spikes run on the device*
 
+> **Outcome (updated 29 Nov 2026):** the port was built. YouTube for the HP
+> TouchPad is published at github.com/alan-morford/youtube (pre-releases
+> v0.1.0 on 28 Nov, v0.2.0, and v0.3.0 on 29 Nov). The study below is kept as
+> written on 27 Nov; notes marked **Outcome** say where things turned out
+> differently. The app's current status is in `app/TODO.md`.
+>
+> - **What worked:** the predicted architecture works on the device: our ELF
+>   loader + Google's Evergreen binary + a new Starboard layer over Palm
+>   SDL/GLES2, FFmpeg and SDL audio.
+> - **Video:** software decode reaches **480p** (the default), not the 360p
+>   planned below. It drops frames on busy scenes; OMX hardware decode was
+>   never tried.
+> - **JIT:** V8 runs with its **JIT** (the TouchPad allows RWX memory), not
+>   jitless.
+> - **glibc:** 2.19 is **bundled in the ipk** (`<app>/glibc`, via
+>   `PT_INTERP` + `DT_RPATH`). The app runs in the stock PDK jail with no
+>   nizovn package and no `qt5sdk` key.
+> - **Data:** Cobalt's cache and storage live in the app's own folder
+>   (`<app>/data` on cryptofs), not `/media/internal`, so uninstalling removes
+>   them and an update keeps the sign-in.
+> - **Bundling:** the ipk **bundles** Google's `libcobalt.so` (with notices in
+>   THIRD_PARTY_NOTICES.md) instead of downloading it on first run, as risk 8
+>   suggested.
+> - **Timing:** phases 1–4 took about two days, not the 6–12 weeks estimated
+>   below.
+> - **Measured performance (29 Nov):**
+>   - Home is fully drawn 7–9 s after launch.
+>   - Key → screen takes about 250–350 ms.
+>   - Both are bound by YouTube's JavaScript on the 1.2 GHz Scorpion.
+
 ## Verdict
 
 **Feasible. Graphics is no longer the blocker; video decode is. It's a new
@@ -55,6 +85,7 @@ SceCtrl, kubridge) does not carry over. What does carry over:
   lines, because the TouchPad needs no kernel bridge to get executable memory.
 * **The evidence** that YouTube serves its TV app to an uncertified Cobalt
   device, and that Evergreen runs on a 32-bit ARM handheld.
+  **Outcome:** confirmed on the TouchPad, signed in and as a guest.
 * **Lessons**: `-fno-short-enums`, extension hooks, the symbol gap list.
 
 Because the TouchPad runs **Linux**, the main code donor for the port is
@@ -126,6 +157,9 @@ everything ran inside the real PDK jail (uid 6378, `LD_PRELOAD=libpvrtc.so`).
   Two decoder threads never help, and frame threading is slower. The reason
   is the platform: **cpu1 is offline**, and cpu0 sits at its 192 MHz floor
   under the `ondemandtcl` governor until load ramps it toward 1.188 GHz.
+  **Outcome:** in the full app, cpu1 does come online under load: during
+  startup the process used about 11 s of CPU in 10 s. The player still
+  decodes on one thread.
   Skipping the deblocking filter gains only about 7%. With both cores online
   (a root-level system setting this work hasn't changed) 480p would likely
   gain headroom, but a shipped app can't count on it.
@@ -154,6 +188,9 @@ everything ran inside the real PDK jail (uid 6378, `LD_PRELOAD=libpvrtc.so`).
 * **Environment facts for the port:**
   - The app directory is read-only and `/tmp` holds only 40 MB, so Cobalt's
     cache and storage go to `/media/internal` (11.9 GB free).
+    **Outcome:** Cobalt's disk cache stalled on FAT `/media/internal`. The
+    app's own folder turned out to be writable from the jail, so everything
+    lives in `<app>/data` on cryptofs. The cache there is capped at 32 MB.
   - There's no IPv6, but DNS and TCP to youtube.com:443 work (25 ms connect).
   - About 420 MB of RAM is free, plus 512 MB swap with overcommit on, and
     the app runs with `oom_adj -17`.
@@ -206,13 +243,13 @@ From `spikes/results/qemu/`:
 | # | Risk | Status | How it's being settled |
 |---|---|---|---|
 | 1 | **GLES2 context** under SDL/PDL without compositor flicker, current on Cobalt's render thread | **retired** ✅ | S2: ES2 context from Palm SDL, render from a second thread, shared contexts, 60 fps, no flicker on touch |
-| 2 | **Software video decode** speed | **confirmed limit** | S4: 360p comfortable, 480p marginal, 720p no. Cap `SbMediaIsVideoSupported` at 360p (try 480p). Single core online. The real upgrade is Qualcomm OMX (`libOmxVdec` loads from the jail), which needs its own spike |
+| 2 | **Software video decode** speed | **confirmed limit** | S4: 360p comfortable, 480p marginal, 720p no. Cap `SbMediaIsVideoSupported` at 360p (try 480p). Single core online. The real upgrade is Qualcomm OMX (`libOmxVdec` loads from the jail), which needs its own spike. **Outcome:** 480p ships as the default; it drops frames on busy scenes. OMX untried |
 | 3 | Toolchain / glibc modernity | **retired** ✅ | S1 on the device: 19/20; `accept4` → `accept` + `fcntl` |
-| 4 | Memory: no reaping, but thrashing | **understood** | S5: no quota enforcement, lock-up past about 650 MB. Report about 400 MB through `SbSystemGetTotalCPUMemory` and keep Cobalt's caches small |
-| 5 | **jitless V8** on a 1.2 GHz Scorpion: UI responsiveness | open, partly informed | The Vita runs the same jitless Evergreen on slower cores. Measure once graphics work |
-| 6 | Touch-only UX for a D-pad UI | design work | Pointer events + on-screen D-pad/back overlay; BT keyboard arrows |
-| 7 | YouTube changing what it serves to uncertified devices | external, unfixable | Same exposure as the Vita port |
-| 8 | Redistribution | policy | Don't bundle Google's binary in a public package. Fetch the pinned `.crx` from Google's GitHub release on first run |
+| 4 | Memory: no reaping, but thrashing | **understood** | S5: no quota enforcement, lock-up past about 650 MB. Report about 400 MB through `SbSystemGetTotalCPUMemory` and keep Cobalt's caches small. **Outcome:** done; RSS runs at about 110–160 MB while browsing |
+| 5 | **jitless V8** on a 1.2 GHz Scorpion: UI responsiveness | open, partly informed | The Vita runs the same jitless Evergreen on slower cores. Measure once graphics work. **Outcome:** JIT on; key → screen about 250–350 ms, set by YouTube's JS |
+| 6 | Touch-only UX for a D-pad UI | design work | Pointer events + on-screen D-pad/back overlay; BT keyboard arrows. **Outcome:** done: taps, swipes, two-finger Back, an on-screen remote, the webOS keyboard for search |
+| 7 | YouTube changing what it serves to uncertified devices | external, unfixable | Same exposure as the Vita port. **Outcome:** seen once: some videos reach signed-out sessions only DRM-encrypted; they play when signed in |
+| 8 | Redistribution | policy | Don't bundle Google's binary in a public package. Fetch the pinned `.crx` from Google's GitHub release on first run. **Outcome:** the released ipk bundles it, with notices |
 
 ## Effort estimate
 
@@ -229,7 +266,10 @@ hardware decoder.
 | 3 | `SbPlayer` on FFmpeg (Cobalt's `shared/ffmpeg` + player filters), YUV-texture output, AAC/Opus → ALSA/SDL audio sink, A/V sync → **playback at 360–480p** | 3–6 weeks |
 | 4 | Lifecycle (card minimize → conceal/freeze), fonts, packaging + first-run download, perf tuning | 1–2 weeks |
 
-## Next steps
+## Next steps (as planned on 27 Nov; all done except the optional ones)
+
+**Outcome:** steps 1 and Phases 1–4 are done. Neither S6 (OMX) nor the cpu1 /
+governor rerun was tried. Remaining ideas are in `app/TODO.md`.
 
 1. **Start Phase 1** from S3's code (`spikes/s3-evergreen-load/`), the seed
    of the Starboard-webOS layer, plus S2's SDL/EGL setup. The goal is to fill

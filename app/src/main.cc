@@ -20,6 +20,7 @@
 #include <sys/ucontext.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -179,49 +180,54 @@ int main(int argc, char** argv) {
   PLOG("vitayt (built " __DATE__ " " __TIME__ ")");
   ConfigDump();
 
-  // 1. load + relocate Google's runtime, on a helper thread while webOS sets
-  // up the display here (the two take ~0.15 s and ~0.7 s; neither needs the
-  // other: imports are bound to addresses, not to the display's state).
-  struct Load {
-    std::string lib, err;
-    std::vector<std::string> stubbed;
-    bool ok = false;
-    int64_t ms = 0;
-  } load;
-  load.lib = app_dir + "/lib/libcobalt.so";
-  pthread_t loader;
-  bool threaded = pthread_create(&loader, nullptr, [](void* p) -> void* {
-    auto* l = static_cast<Load*>(p);
-    int64_t t = NowUs();
-    auto resolver = [l](const char* name) -> void* {
-      bool is_stub = false;
-      void* a = SbPlatformResolve(name, &is_stub);
-      if (is_stub) l->stubbed.push_back(name);
-      return a;
-    };
-    l->ok = ElfLoad(l->lib.c_str(), resolver, &g_elf, &l->err);
-    l->ms = (NowUs() - t) / 1000;
-    return nullptr;
-  }, &load) == 0;
-  if (!threaded) {
-    PLOG("FATAL: no loader thread");
-    return 1;
-  }
+  // The display first, then Google's runtime. (0.3.0 loaded libcobalt.so on
+  // a helper thread during DisplayInit to save ~30 ms; launched right after
+  // an install, with the 32 MB file still uncached on cryptofs, SDL's window
+  // setup then sometimes never finished: the app hung with no card, and
+  // webOS ignored further launches.)
+  // Watchdog: if Palm SDL's window setup never finishes, exit rather than
+  // hang. A hung instance keeps its (invisible) card "running", so webOS
+  // would ignore every later launch; after an exit the next tap just works.
+  static std::atomic<bool> display_ready{false};
+  pthread_t watchdog;
+  if (pthread_create(&watchdog, nullptr, [](void*) -> void* {
+        for (int i = 0; i < 200 && !display_ready; i++) usleep(100000);
+        if (!display_ready) {
+          PLOG("FATAL: display setup took over 20 s; exiting");
+          if (FILE* f = fopen(g_crash_path, "w")) {
+            fputs("display setup (SDL window) took over 20 s; exited\n", f);
+            fclose(f);
+          }
+          _exit(3);
+        }
+        return nullptr;
+      }, nullptr) == 0)
+    pthread_detach(watchdog);
   bool display = DisplayInit();
-  pthread_join(loader, nullptr);
+  display_ready = true;
   if (!display) {
     PLOG("FATAL: no display");
     return 1;
   }
-  const std::string& lib = load.lib;
-  const std::vector<std::string>& stubbed = load.stubbed;
-  if (!load.ok) {
-    PLOG("FATAL: loading %s: %s", lib.c_str(), load.err.c_str());
+
+  // 1. load + relocate Google's runtime
+  std::string lib = app_dir + "/lib/libcobalt.so";
+  std::vector<std::string> stubbed;
+  auto resolver = [&](const char* name) -> void* {
+    bool is_stub = false;
+    void* a = SbPlatformResolve(name, &is_stub);
+    if (is_stub) stubbed.push_back(name);
+    return a;
+  };
+  std::string err;
+  int64_t t0 = NowUs();
+  if (!ElfLoad(lib.c_str(), resolver, &g_elf, &err)) {
+    PLOG("FATAL: loading %s: %s", lib.c_str(), err.c_str());
     return 1;
   }
-  PLOG("loader: %s at %p (%.1f MB) in %lld ms (beside the display setup); %d/%d imports bound, %zu to logging stubs",
-       lib.c_str(), g_elf.base, g_elf.span / 1048576.0, (long long)load.ms, g_elf.imports_resolved,
-       g_elf.imports_total, stubbed.size());
+  PLOG("loader: %s at %p (%.1f MB) in %lld ms; %d/%d imports bound, %zu to logging stubs", lib.c_str(), g_elf.base,
+       g_elf.span / 1048576.0, (long long)(NowUs() - t0) / 1000, g_elf.imports_resolved, g_elf.imports_total,
+       stubbed.size());
   for (auto& s : stubbed) PLOG("loader: no implementation for %s (logging stub)", s.c_str());
   if (g_elf.imports_resolved != g_elf.imports_total) {
     PLOG("FATAL: unresolved imports");
@@ -241,7 +247,7 @@ int main(int argc, char** argv) {
   }
 
   // 2. static constructors
-  int64_t t0 = NowUs();
+  t0 = NowUs();
   ElfRunInitializers(g_elf);
   PLOG("loader: %zu initializers ran in %lld ms", g_elf.init_array.size(), (long long)(NowUs() - t0) / 1000);
   if (ua_fn) PLOG("user agent: %s", ua_fn());

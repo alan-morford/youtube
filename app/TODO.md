@@ -1,33 +1,72 @@
-# vitayt app: status and to-do
+# YouTube for the HP TouchPad: status and to-do
 
-## Working on the device (27 Nov 2026)
-- Cobalt Evergreen loads, all 209 Starboard imports implemented, renders through
-  SDL's GLES2 context. YouTube TV loads fully with text, sign-in works, touch
-  swipes navigate, and **videos play** (360p H.264 + Opus via FFmpeg/SDL audio).
-- Fixed on the way (see app/src comments):
-  - eglSwapInterval crashes the EGL sub-driver: accepted, not passed on.
-  - Card apps need SDL_OPENGL|SDL_FULLSCREEN; SDL then swaps a second window
-    surface: Cobalt's handle is mapped to it (dlsym interposition).
-  - Palm SDL serves card snapshots (EsdCopyBuffers) inside its event pump:
-    pump on the render thread, frames forced every 100 ms.
-  - Cobalt's disk cache stalls on FAT (/media/internal): cache in /var/tmp.
-  - Adreno 220 rejects "precision mediump sampler2D;": stripped from shaders.
-  - Wi-Fi drops (LinkLoss on 5 GHz): Cobalt told via OsNetwork events.
+*Updated 29 Nov 2026 · current release: v0.3.1 (GitHub pre-release)*
 
-## To do
-- [ ] **Startup reliability**: first DNS lookup can hit a dnsmasq restart
-      (retries now ~10 s); confirm the libeglwebos main-thread crash was only
-      the collision with a second (diagnostic) instance.
-- [ ] **Input**: confirm tap / swipe / two-finger Back / long-press on the
-      real UI; tapping into the sign-in text block did nothing.
-- [ ] **Fit the UI to the 1024x768 (4:3) screen** (user request). YouTube TV is
-      laid out for 16:9: decide between letterboxing to 1024x576 (Graphics
-      extension `GetRenderRootTransform` / viewport) and letting the page lay
-      out at 4:3.
-- [ ] **Playback (Phase 3)**: plays! Check sound/sync, smoothness at ~95% CPU,
-      seek, pause, end of stream, AAC streams.
-- [ ] TouchPad rebooted once by itself during testing (cause unknown).
-- [ ] tools/app-remote.sh: novacom.exe has no `sh -c`; send the script on stdin.
-- [ ] **Lifecycle**: card minimize/restore (Blur/Conceal), close, sign-in kept
-      across restarts (cookies in /media/internal/vitayt/storage).
-- [ ] Turn bring-up logging down (egl_trace, frame grabs) once stable.
+## Working on the device
+- **Runtime:** Google's Cobalt Evergreen 25.lts.60 (arm-softfp, Starboard 15),
+  loaded by our own ELF loader. All 209 Starboard imports are implemented, and
+  V8 runs with its JIT.
+- **Video:** YouTube's TV app with sign-in (QR code or yt.be/activate) and
+  playback up to 480p. H.264, AAC and Opus are decoded with FFmpeg on one
+  thread, and audio goes out through SDL to PulseAudio, used as the master
+  clock. Shorts play too.
+- **Screen:** widescreen (the whole 16:9 page, letterboxed) or crop (zoom 1.06
+  with the left menu kept in view).
+- **Input:**
+  - An on-screen remote: touchpad with OK, Back, widescreen, previous /
+    captions / play-pause / next. It hides to a button.
+  - Touch: tap to click, swipe for D-pad steps (the first after 45 px, then
+    every 90 px), two-finger tap for Back, long press for OK.
+  - A Bluetooth keyboard works.
+- **Search:** tapping a search bar (on the search page, or on Home, Music,
+  News...) opens the webOS keyboard. Enter presses YouTube's SEARCH button.
+- **Lifecycle:** carding pauses the video and reopening resumes it. Closing
+  the app quits cleanly (cookies are saved).
+  If Palm SDL's window setup never finishes (0.3.0 hung that way right after
+  an update, while it read libcobalt.so at the same time), a 20 s watchdog
+  exits the app, so the next launch works.
+- **Updates:** a once-per-launch GitHub release check with a YouTube-styled
+  popup; "Update" hands the ipk to Preware. Verified end to end on the
+  TouchPad: the sign-in survives.
+- **Packaging:** the ipk is self-contained. It bundles glibc 2.19 and runs in
+  the stock PDK jail. All personal data lives in `<app>/data`: an install
+  over the old version keeps it, and uninstalling removes it.
+- **Builds:** release builds log nothing. `debug=1` in `<app>/data/config.txt`
+  turns on the log and the test hooks (see app/src/input.cc, window_gl.cc).
+
+The hard-won device facts are in the comments in `app/src`, e.g. eglSwapInterval
+crashing libeglsubdrv, SDL's second surface, the event pump on the GL thread,
+Adreno shader quirks, and Cobalt's disk cache stalling on FAT.
+
+## Measured (29 Nov 2026, `tools/measure-launch.sh`, `tools/measure-latency.sh`)
+- **Launch:**
+  - webOS hands over in 0.05 s.
+  - Home is fully drawn after about 7–9 s, CPU-bound on YouTube's own
+    JavaScript.
+  - The first launch after an install or a reboot is about 2 s slower: a cold
+    read of the 32 MB libcobalt.so from cryptofs.
+- **Key → screen:** about 250–350 ms median. Nearly all of it is YouTube's
+  JavaScript (about 0.3 s of CPU per key). Thread priority, the frame-rate cap
+  and the idle frame interval made no measurable difference.
+
+## To do / ideas
+- [ ] **Hardware H.264 (OMX):** Qualcomm's `libOmxCore`/`libOmxVdec` load
+      from the jail (spikes). Getting them to work would allow 720p and much
+      less CPU at 480p. This is the biggest remaining upgrade, and it's untried.
+- [ ] **480p on busy scenes** drops frames (software decode on one core).
+- [ ] **Cold start:** lz4-compressing libcobalt.so would save about 0.8 s on
+      the first launch after a reboot but cost about 0.2 s on every other
+      launch. Not done.
+- [ ] **Input latency** is bound by YouTube's JS. A remaining platform-side
+      idea is pumping SDL input mid-frame instead of after each frame (saves
+      about 35 ms on average); it's risky, because Palm SDL's pump must run on
+      the GL thread.
+- [ ] The TouchPad rebooted by itself once during early testing (27 Nov). It
+      hasn't been seen since, and wasn't investigated.
+
+## Won't fix
+- **Guest mode / DRM:** for some videos YouTube sends signed-out sessions only
+  Widevine/PlayReady streams; webOS has no DRM. They play when signed in.
+- **YouTube's native-keyboard search page** exists only for Apple TV and
+  Nintendo Switch. Cobalt gets the classic page, which never asks for a
+  keyboard; getting the native page would mean posing as another device.

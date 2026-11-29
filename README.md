@@ -42,7 +42,7 @@ for webOS, following the approach of the PS Vita port
 
 ## Install
 
-Install `com.youtube.touchpad_0.3.0.ipk` from the
+Install `com.youtube.touchpad_0.3.1.ipk` from the
 [releases](https://github.com/alan-morford/youtube/releases) like any other
 ipk (e.g. with Preware or another homebrew installer, or `novacom` +
 `appinstaller/installNoVerify`). Later versions are offered by the app itself.
@@ -56,7 +56,7 @@ toolchain/setup.sh                       # cross GCC, sysroot (glibc 2.19), PDK
 spikes/s3-evergreen-load/fetch-evergreen.sh   # Cobalt Evergreen 25.lts (arm-softfp)
 spikes/s4-decode-bench/build-ffmpeg.sh   # static FFmpeg (h264/aac/opus, NEON)
 source ~/webos-yt-work/env.sh
-make -C app ipk                          # -> ~/webos-yt-work/out/com.youtube.touchpad_0.3.0.ipk
+make -C app ipk                          # -> ~/webos-yt-work/out/com.youtube.touchpad_0.3.1.ipk
 ```
 
 `tools/run-spike.sh install|launch|close|remove|log app` drives a device over
@@ -68,7 +68,8 @@ and the input-to-screen latency.
 ## Layout
 
 - `app/` the app: Starboard layer (`src/`), build, icons
-- `docs/FEASIBILITY.md` the original feasibility study
+- `docs/FEASIBILITY.md` the original feasibility study, with its outcome
+- `app/TODO.md` current status, measurements and ideas
 - `spikes/` the on-device experiments it was based on
 - `toolchain/`, `tools/` build and device scripts
 
