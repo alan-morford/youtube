@@ -3,7 +3,9 @@
 // YouTube on TV is driven by a D-pad, so touch is translated the way the PS
 // Vita port does it (proven with the same YouTube TV app):
 //   tap                 pointer click where the finger went down
-//   swipe               D-pad steps, one per kSwipeStep pixels; the content
+//   swipe               D-pad steps: the first after kFirstSwipeStep pixels
+//                       (so a swipe answers quickly), then one per
+//                       kSwipeStep pixels; the content
 //                       follows the finger (finger left = Right)
 //   two-finger tap      Back (Escape)
 //   long press          OK (Return), for places a click doesn't reach
@@ -30,10 +32,12 @@ volatile int64_t g_last_input_us = 0;
 namespace {
 
 constexpr float kSwipeStep = 90.f;     // px per D-pad step (~17 mm on the TouchPad)
+constexpr float kFirstSwipeStep = 45.f;  // the first step of a swipe (well past kTapSlop)
 constexpr float kTapSlop = 24.f;       // px a tap may wander
 constexpr int64_t kLongPressUs = 700000;
 
 void Send(const SbInputData& d) {
+  if (d.type == kSbInputEventTypePress) LatencyMark();
   SbInputData copy = d;
   SendEvent(kSbEventTypeInput, &copy);
 }
@@ -82,36 +86,97 @@ struct RemoteFinger {
   int64_t next_repeat = 0;
 } g_remote[10];
 
-void RunSearchMacro();
-
-// Keyboard button: first look at the next frame. Already on the search page,
-// the keys would pick a suggestion, so just bring up the webOS keyboard.
+// The webOS keyboard comes up only when the user taps a search bar.
+// YouTube tells the platform nothing about its pages. (Its own native-keyboard
+// search pages, which call Cobalt's window.onScreenKeyboard, exist only for
+// Apple TV and Nintendo Switch; Cobalt devices get the classic page with its
+// letter grid, which never asks.) So a tap in the search bar band at the top
+// of the page (design coords, see LooksLikeSearchPage) first checks the next
+// frame: on the search page the tap is passed on and the keyboard shown. If
+// not (the search bar on Home, Music, News..., which leads to the search page;
+// the left menu still open over the box; the results page's short box), it is
+// a click, and the page is watched for up to 8 s: once the search page is
+// up, the keyboard is shown. Any other touch ends the watch, and any other tap
+// puts the keyboard away.
 // Enter on the webOS keyboard also looks first: YouTube's focus is on the
 // suggestions, so Return would open one; on the search page the grid's SEARCH
 // button is tapped instead, which searches for what was typed.
-enum KbAsk { kAskNone, kAskButton, kAskEnter };
+enum KbAsk { kAskNone, kAskTap, kAskRecheck, kAskEnter };
 KbAsk g_kb_ask = kAskNone;
+float g_kb_tap_x = 0, g_kb_tap_y = 0;  // kAskTap: the held-back click (page px)
 int64_t g_kb_deadline = 0;  // waiting for the search-page answer until then
+int64_t g_kb_watch_until = 0;  // watching for the search page until then (0: not)
+int64_t g_kb_watch_next = 0;   // next look
+// The first search after launch is slow (YouTube loads the search page's
+// code then): over 3 s on the TouchPad. Later ones take about a second.
+constexpr int64_t kWatchUs = 8000000, kWatchStepUs = 250000;
+
+void Click(float x, float y) {
+  SendPointer(kSbInputEventTypePress, x, y);
+  SendPointer(kSbInputEventTypeUnpress, x, y);
+}
+// Page coordinates of the design-layout point (x, y): see LooksLikeSearchPage.
+void TapDesign(float x, float y) {
+  float k = LayoutWidth() / 1365.f;
+  Click(x * k, y * k);
+}
+// Is page point (x, y) in the band where search bars sit? The search page's
+// box is y 48..97 from x 111 (both layouts); the other pages' bars share the
+// row. Left of x 100 is the left menu (avatar).
+bool InSearchBand(float x, float y) {
+  float k = LayoutWidth() / 1365.f;
+  x /= k;
+  y /= k;
+  return x >= 100 && y >= 36 && y <= 110;
+}
+
+// Do what was waiting for the search-page answer |a| (-1: no frame came,
+// do the plain thing).
+void KeyboardResolve(KbAsk what, int a) {
+  if (what == kAskTap) {
+    Click(g_kb_tap_x, g_kb_tap_y);
+    if (a > 0 && !PlayerVideoActive()) {
+      PLOG("input: tap on the search box: webOS keyboard");
+      OskShow();
+    } else {
+      OskHide();
+      g_kb_watch_until = NowUs() + kWatchUs;
+      g_kb_watch_next = NowUs() + kWatchStepUs;
+    }
+  } else if (what == kAskRecheck) {
+    if (a > 0 && !PlayerVideoActive()) {
+      PLOG("input: search page after the tap: webOS keyboard");
+      g_kb_watch_until = 0;
+      OskShow();
+    }
+  } else if (what == kAskEnter) {
+    if (a == 3) {
+      PLOG("input: Enter on the search page: SEARCH button");
+      TapDesign(774, 331);
+    } else {
+      SendKey(kSbKeyReturn);
+    }
+  }
+}
 void AskThenAct(KbAsk what) {
+  if (g_kb_ask != kAskNone) KeyboardResolve(g_kb_ask, -1);  // never drop one
   AskSearchPage();
   g_kb_ask = what;
   g_kb_deadline = NowUs() + 600000;
   g_last_input_us = NowUs();  // keeps frames coming, so one gets checked
 }
-void KeyboardButton() {
-  if (PlayerVideoActive()) {  // watching: certainly not on the search page
-    RunSearchMacro();
-    return;
-  }
-  AskThenAct(kAskButton);
-}
-// Page coordinates of the design-layout point (x, y): see LooksLikeSearchPage.
-void TapDesign(float x, float y) {
-  float k = LayoutWidth() / 1365.f;
-  SendPointer(kSbInputEventTypePress, x * k, y * k);
-  SendPointer(kSbInputEventTypeUnpress, x * k, y * k);
-}
 void KeyboardTick() {
+  if (g_kb_ask == kAskNone && g_kb_watch_until) {
+    int64_t now = NowUs();
+    if (now >= g_kb_watch_until || PlayerVideoActive()) {
+      g_kb_watch_until = 0;
+    } else {
+      g_last_input_us = now;  // frames keep coming for the checks
+      if (now < g_kb_watch_next) return;
+      g_kb_watch_next = now + kWatchStepUs;
+      AskThenAct(kAskRecheck);
+    }
+  }
   if (g_kb_ask == kAskNone) return;
   int a = SearchPageAnswer();
   if (a < 0 && NowUs() < g_kb_deadline) {
@@ -121,26 +186,10 @@ void KeyboardTick() {
   KbAsk what = g_kb_ask;
   g_kb_ask = kAskNone;
   if (a < 0) PLOG("input: no frame to check for the search page");
-  if (what == kAskButton) {
-    if (a > 0) {
-      PLOG("input: keyboard on the search page");
-      OskShow();
-    } else {
-      RunSearchMacro();
-    }
-  } else if (a == 3) {
-    PLOG("input: Enter on the search page: SEARCH button");
-    TapDesign(774, 331);
-  } else {
-    SendKey(kSbKeyReturn);
-  }
+  KeyboardResolve(what, a);
 }
 
 void RemotePress(OverlayKey k) {
-  if (k == kOverlayKeyboard) {
-    KeyboardButton();
-    return;
-  }
   if (k == kOverlayBack) OskHide();
   SbKey key = OverlaySbKey(k);
   if (key == kSbKeyUnknown) return;
@@ -174,7 +223,16 @@ void ToPage(float* x, float* y) {
   }
 }
 
+bool g_popup_finger[10] = {};  // fingers that went down on the update popup
+
 void TouchDown(int finger, float x, float y) {
+  if (UpdaterVisible()) {  // modal: every touch goes to it
+    if (finger >= 0 && finger < 10) g_popup_finger[finger] = true;
+    if (finger == 0) UpdaterTouch(true, x, y);
+    else UpdaterDismiss();  // a second finger: the two-finger Back
+    g_last_input_us = NowUs();
+    return;
+  }
   if (finger >= 0 && finger < 10) {
     OverlayHit h = OverlayHitTest(x, y);
     if (h.hit) {
@@ -187,6 +245,8 @@ void TouchDown(int finger, float x, float y) {
   }
   ToPage(&x, &y);
   if (finger < 0 || finger >= 10) return;
+  g_kb_watch_until = 0;  // the user moved on
+  if (g_kb_ask == kAskRecheck) g_kb_ask = kAskNone;
   if (!t.finger_down[finger]) { t.finger_down[finger] = true; t.fingers_now++; }
   if (t.fingers_now > t.fingers_max) t.fingers_max = t.fingers_now;
   g_last_input_us = NowUs();
@@ -199,7 +259,7 @@ void TouchDown(int finger, float x, float y) {
 }
 
 void TouchMove(int finger, float x, float y) {
-  if (finger >= 0 && finger < 10 && g_remote[finger].active) return;
+  if (finger >= 0 && finger < 10 && (g_remote[finger].active || g_popup_finger[finger])) return;
   ToPage(&x, &y);
   if (finger != 0 || !t.down) return;
   t.x = x;
@@ -207,22 +267,29 @@ void TouchMove(int finger, float x, float y) {
   if (t.fingers_max > 1 || t.long_fired) return;
   float dx = x - t.anchor_x, dy = y - t.anchor_y;
   float ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
-  if (ax >= kSwipeStep && ax >= ay) {
+  float step = t.swiped ? kSwipeStep : kFirstSwipeStep;
+  if (ax >= step && ax >= ay) {
     SendKey(dx < 0 ? kSbKeyRight : kSbKeyLeft);
-    t.anchor_x += dx < 0 ? -kSwipeStep : kSwipeStep;
+    t.anchor_x += dx < 0 ? -step : step;
     t.anchor_y = y;
     t.swiped = true;
     g_last_input_us = NowUs();
-  } else if (ay >= kSwipeStep) {
+  } else if (ay >= step) {
     SendKey(dy < 0 ? kSbKeyDown : kSbKeyUp);
-    t.anchor_y += dy < 0 ? -kSwipeStep : kSwipeStep;
+    t.anchor_y += dy < 0 ? -step : step;
     t.anchor_x = x;
     t.swiped = true;
     g_last_input_us = NowUs();
   }
 }
 
-void TouchUp(int finger) {
+void TouchUp(int finger, float x, float y) {
+  if (finger >= 0 && finger < 10 && g_popup_finger[finger]) {
+    g_popup_finger[finger] = false;
+    if (finger == 0) UpdaterTouch(false, x, y);
+    g_last_input_us = NowUs();
+    return;
+  }
   if (finger >= 0 && finger < 10 && g_remote[finger].active) {
     OverlayRelease(g_remote[finger].key);
     if (g_remote[finger].key == kOverlayWidescreen) RequestPageTransformUpdate();
@@ -241,11 +308,17 @@ void TouchUp(int finger) {
   if (t.long_fired) {
     what = "long-press";
   } else if (!t.swiped && t.fingers_max >= 2) {
+    OskHide();
     SendKey(kSbKeyEscape);
     what = "back";
+  } else if (!t.swiped && still && !PlayerVideoActive() && InSearchBand(t.press_x, t.press_y)) {
+    g_kb_tap_x = t.press_x;
+    g_kb_tap_y = t.press_y;
+    AskThenAct(kAskTap);  // click, and the keyboard if it is the search box
+    what = "click (search box?)";
   } else if (!t.swiped && still) {
-    SendPointer(kSbInputEventTypePress, t.press_x, t.press_y);
-    SendPointer(kSbInputEventTypeUnpress, t.press_x, t.press_y);
+    OskHide();
+    Click(t.press_x, t.press_y);
     what = "click";
   } else if (t.swiped) {
     what = "swipe";
@@ -292,6 +365,10 @@ SbKey MapKey(SDLKey k) {
 
 void Key(const SDL_KeyboardEvent& e) {
   g_last_input_us = NowUs();
+  if (UpdaterVisible()) {  // modal: Back closes it, other keys wait
+    if (e.type == SDL_KEYDOWN && e.keysym.sym == SDLK_ESCAPE) UpdaterDismiss();
+    return;
+  }
   bool enter = e.keysym.sym == SDLK_RETURN || e.keysym.sym == SDLK_KP_ENTER;
   static bool osk_enter = false;  // this Enter came from the webOS keyboard
   if (e.type == SDL_KEYDOWN && enter && OskActive()) {
@@ -415,27 +492,6 @@ SbKey NamedKey(const std::string& k) {
 }  // namespace
 
 namespace {
-// Keyboard button -> YouTube search with the webOS keyboard up. YouTube has
-// no key for search, but Search is second in the left menu: leave the video if
-// one is open (D-pad keys would seek), walk left into the menu, up to its top
-// (the account entry), down one, select; then show the keyboard, whose keys
-// type into the search box.
-void RunSearchMacro() {
-  OskHide();
-  std::vector<std::string> m = {"leavevideo", "keygap 110"};
-  for (int i = 0; i < 8; i++) m.push_back("key LEFT");
-  for (int i = 0; i < 12; i++) m.push_back("key UP");
-  m.push_back("key DOWN");
-  m.push_back("keygap 300");
-  m.push_back("key RETURN");
-  m.push_back("wait 400");
-  m.push_back("osk");
-  g_script.assign(m.begin(), m.end());
-  g_script_pos = 0;
-  g_script_next = 0;
-  PLOG("input: search shortcut");
-}
-
 void ScriptTick() {
   int64_t now = NowUs();
   static int64_t next_check = 0;
@@ -467,7 +523,7 @@ void ScriptTick() {
       g_script_next = now + g_key_gap;
     } else if (!strcmp(cmd, "remote")) {  // remote WIDE|TOGGLE|CC|PAUSE|PREV|NEXT|OK|BACK: an on-screen remote button
       static const struct { const char* n; OverlayKey k; } kRk[] = {
-          {"WIDE", kOverlayWidescreen}, {"KEYBOARD", kOverlayKeyboard}, {"TOGGLE", kOverlayToggle}, {"CC", kOverlayCaptions}, {"PAUSE", kOverlayPause}, {"PREV", kOverlayPrevious},
+          {"WIDE", kOverlayWidescreen}, {"TOGGLE", kOverlayToggle}, {"CC", kOverlayCaptions}, {"PAUSE", kOverlayPause}, {"PREV", kOverlayPrevious},
           {"NEXT", kOverlayNext}, {"OK", kOverlayOk}, {"BACK", kOverlayBack}};
       for (auto& r : kRk)
         if (!strcmp(arg, r.n)) {  // a whole tap: press, key, release
@@ -478,30 +534,10 @@ void ScriptTick() {
         }
       g_last_input_us = now;
       if (g_script_pos >= g_script.size()) g_script_next = now + g_key_gap;  
-    } else if (!strcmp(cmd, "leavevideo")) {
-      // Back until the video player closes (a panel or the controls may need
-      // closing first); D-pad keys on the watch page would seek instead.
-      static int tries = 0;
-      if (!PlayerVideoActive()) {
-        g_script_next = now + (tries ? 1200000 : 0);  // let the browse page settle
-        tries = 0;
-      } else if (tries++ < 5) {
-        SendKey(kSbKeyEscape, 0, 0, kSbInputDeviceTypeRemote);
-        g_last_input_us = now;
-        g_script_pos--;  // check again
-        g_script_next = now + 1000000;
-      } else {
-        PLOG("input: home: the video didn't close; stopping");
-        tries = 0;
-        g_script_pos = g_script.size();
-      }
-    } else if (!strcmp(cmd, "osk")) {  // show the webOS keyboard
-      OskShow();
     } else if (!strcmp(cmd, "keygap")) {  // keygap MS: delay after each key
       g_key_gap = int64_t(atoi(arg)) * 1000;
     } else if (!strcmp(cmd, "tap") && sscanf(l.c_str(), "%*s %d %d", &x, &y) == 2) {
-      SendPointer(kSbInputEventTypePress, x, y);
-      SendPointer(kSbInputEventTypeUnpress, x, y);
+      Click(x, y);
       g_last_input_us = now;
       g_script_next = now + 300000;
     } else if (!strcmp(cmd, "keycode")) {  // keycode N (Starboard key, decimal or 0x hex)
@@ -536,6 +572,7 @@ void ScriptTick() {
 }  // namespace
 
 bool InputPump() {
+  if (!UpdaterPump()) return false;
   ScriptTick();
   RemoteTick();
   KeyboardTick();
@@ -550,7 +587,7 @@ bool InputPump() {
   for (const SDL_Event& e : events) {
     switch (e.type) {
       case SDL_MOUSEBUTTONDOWN: TouchDown(e.button.which, e.button.x, e.button.y); break;
-      case SDL_MOUSEBUTTONUP: TouchUp(e.button.which); break;
+      case SDL_MOUSEBUTTONUP: TouchUp(e.button.which, e.button.x, e.button.y); break;
       case SDL_MOUSEMOTION: if (e.motion.state) TouchMove(e.motion.which, e.motion.x, e.motion.y); break;
       case SDL_KEYDOWN: case SDL_KEYUP: Key(e.key); break;
       case SDL_ACTIVEEVENT:

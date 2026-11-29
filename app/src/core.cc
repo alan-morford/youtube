@@ -57,7 +57,11 @@ SB_EXPORT const uint32_t kSbFileMaxPath = 4096;
 SB_EXPORT const char kSbFileSepChar = '/';
 SB_EXPORT const char* kSbFileSepString = "/";
 SB_EXPORT const char kSbFileAltSepChar = '/';
-SB_EXPORT const uint32_t kSbMaxSystemPathCacheDirectorySize = 8 << 20;  // lives in a 32 MB RAM disk
+// Cobalt's disk cache (<data>/cache, in the app's folder). YouTube splits it
+// evenly between compiled and uncompiled JavaScript; at 8 MB the compiled
+// half (3.5 MB) was full, so part of YouTube's code was compiled again at
+// every launch.
+SB_EXPORT const uint32_t kSbMaxSystemPathCacheDirectorySize = 32 << 20;
 SB_EXPORT const int32_t kSbMaxThreadNameLength = 16;
 SB_EXPORT const uint32_t kSbMaxThreads = 256;
 SB_EXPORT const size_t kSbMemoryPageSize = 4096;

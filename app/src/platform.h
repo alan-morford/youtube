@@ -102,13 +102,21 @@ bool WantedRootTransform(RootTransform* t);   // false = identity
 void NoteRootTransform(bool on, const RootTransform& t);  // what Cobalt was told
 bool AppliedRootTransform(RootTransform* t);
 void RequestPageTransformUpdate();  // main thread
-// Is YouTube's search page showing? Ask, then poll: -1 until the next frame
+// Is YouTube's search page showing? (input.cc asks on search-box taps and
+// on Enter from the webOS keyboard.) Ask, then poll: -1 until the next frame
 // has been checked, then (once) 0 no, 1 yes, 3 yes and its SEARCH button too.
 void AskSearchPage();
+void LatencyMark();  // debug: log when the next change reaches the screen
 int SearchPageAnswer();
 bool TransformAllowed();
 bool OnMainThread();  // main.cc: Cobalt's browser thread (SbEventHandle runs here)            // startup frames are done
 bool PlayerVideoActive();  // player.cc: a video is presenting frames
+// updater.cc: once-per-launch GitHub release check and its popup
+void UpdaterStart();
+bool UpdaterPump();     // main thread; false = quit (Preware is installing an update)
+bool UpdaterVisible();
+void UpdaterTouch(bool down, float x, float y);  // screen px, while visible
+void UpdaterDismiss();
 // osk.cc: the webOS virtual keyboard
 void OskShow();
 void OskHide();

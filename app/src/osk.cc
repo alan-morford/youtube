@@ -2,10 +2,10 @@
 //
 // YouTube TV doesn't ask for a platform keyboard (tested: with Cobalt's
 // OnScreenKeyboard extension provided it never called Show and drew its own
-// letter grid), but it accepts typed keys on its search page. So the remote's
-// keyboard button summons the webOS keyboard (PDL_SetKeyboardState) and its
-// keys reach the page as ordinary keyboard input (input.cc). Enter or Back
-// puts the keyboard away. PDL_SetKeyboardState runs on the render thread,
+// letter grid), but it accepts typed keys on its search page. So a tap on the
+// search page's text box summons the webOS keyboard (PDL_SetKeyboardState,
+// see input.cc) and its keys reach the page as ordinary keyboard input. Enter,
+// Back, a tap elsewhere or a video starting puts the keyboard away. PDL_SetKeyboardState runs on the render thread,
 // beside SDL's event pump.
 #include <atomic>
 

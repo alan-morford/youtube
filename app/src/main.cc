@@ -11,6 +11,7 @@
 //   config.txt              optional overrides (config.cc)
 //   cobalt_args.txt         optional extra Cobalt flags, one per line
 #include <limits.h>
+#include <pthread.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <string.h>
@@ -178,29 +179,49 @@ int main(int argc, char** argv) {
   PLOG("vitayt (built " __DATE__ " " __TIME__ ")");
   ConfigDump();
 
-  if (!DisplayInit()) {
+  // 1. load + relocate Google's runtime, on a helper thread while webOS sets
+  // up the display here (the two take ~0.15 s and ~0.7 s; neither needs the
+  // other: imports are bound to addresses, not to the display's state).
+  struct Load {
+    std::string lib, err;
+    std::vector<std::string> stubbed;
+    bool ok = false;
+    int64_t ms = 0;
+  } load;
+  load.lib = app_dir + "/lib/libcobalt.so";
+  pthread_t loader;
+  bool threaded = pthread_create(&loader, nullptr, [](void* p) -> void* {
+    auto* l = static_cast<Load*>(p);
+    int64_t t = NowUs();
+    auto resolver = [l](const char* name) -> void* {
+      bool is_stub = false;
+      void* a = SbPlatformResolve(name, &is_stub);
+      if (is_stub) l->stubbed.push_back(name);
+      return a;
+    };
+    l->ok = ElfLoad(l->lib.c_str(), resolver, &g_elf, &l->err);
+    l->ms = (NowUs() - t) / 1000;
+    return nullptr;
+  }, &load) == 0;
+  if (!threaded) {
+    PLOG("FATAL: no loader thread");
+    return 1;
+  }
+  bool display = DisplayInit();
+  pthread_join(loader, nullptr);
+  if (!display) {
     PLOG("FATAL: no display");
     return 1;
   }
-
-  // 1. load + relocate Google's runtime
-  std::string lib = app_dir + "/lib/libcobalt.so";
-  std::vector<std::string> stubbed;
-  auto resolver = [&](const char* name) -> void* {
-    bool is_stub = false;
-    void* a = SbPlatformResolve(name, &is_stub);
-    if (is_stub) stubbed.push_back(name);
-    return a;
-  };
-  std::string err;
-  int64_t t0 = NowUs();
-  if (!ElfLoad(lib.c_str(), resolver, &g_elf, &err)) {
-    PLOG("FATAL: loading %s: %s", lib.c_str(), err.c_str());
+  const std::string& lib = load.lib;
+  const std::vector<std::string>& stubbed = load.stubbed;
+  if (!load.ok) {
+    PLOG("FATAL: loading %s: %s", lib.c_str(), load.err.c_str());
     return 1;
   }
-  PLOG("loader: %s at %p (%.1f MB) in %lld ms; %d/%d imports bound, %zu to logging stubs", lib.c_str(), g_elf.base,
-       g_elf.span / 1048576.0, (long long)(NowUs() - t0) / 1000, g_elf.imports_resolved, g_elf.imports_total,
-       stubbed.size());
+  PLOG("loader: %s at %p (%.1f MB) in %lld ms (beside the display setup); %d/%d imports bound, %zu to logging stubs",
+       lib.c_str(), g_elf.base, g_elf.span / 1048576.0, (long long)load.ms, g_elf.imports_resolved,
+       g_elf.imports_total, stubbed.size());
   for (auto& s : stubbed) PLOG("loader: no implementation for %s (logging stub)", s.c_str());
   if (g_elf.imports_resolved != g_elf.imports_total) {
     PLOG("FATAL: unresolved imports");
@@ -220,7 +241,7 @@ int main(int argc, char** argv) {
   }
 
   // 2. static constructors
-  t0 = NowUs();
+  int64_t t0 = NowUs();
   ElfRunInitializers(g_elf);
   PLOG("loader: %zu initializers ran in %lld ms", g_elf.init_array.size(), (long long)(NowUs() - t0) / 1000);
   if (ua_fn) PLOG("user agent: %s", ua_fn());
@@ -245,6 +266,7 @@ int main(int argc, char** argv) {
   PLOG("dispatching Start");
   SendEvent(kSbEventTypeStart, &start);
   PLOG("Start returned");
+  UpdaterStart();
 
   // 4. main loop: scheduled Starboard events + SDL input
   int level = 0;

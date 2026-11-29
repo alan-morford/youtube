@@ -292,7 +292,7 @@ void ClearNextFrame() {
   if (fbo) r_gl.glBindFramebuffer(0x8D40, fbo);
 }
 
-// Is YouTube on its search page? Asked by the keyboard button (input.cc) and
+// Is YouTube on its search page? Asked by a tap on the search box (input.cc) and
 // answered from the next frame Cobalt draws. YouTube TV tells the platform
 // nothing about its pages, but the search page's text box is unmistakable:
 // a flat grey (or, focused, white) bar across the top, page y 48..97 in the
@@ -337,6 +337,35 @@ int LooksLikeSearchPage() {  // 0 no, 1 search page, 3 with its SEARCH button
   return 3;
 }
 
+// Debug builds: input-to-screen latency. input.cc marks the moment it hands
+// Cobalt an input (LatencyMark); the frames after it are compared with the
+// first one (four rows of pixels, before the remote is drawn), and the first
+// that differs is logged with the time it reached the screen.
+std::atomic<int64_t> g_lat_mark{0};
+std::atomic<int64_t> g_frame_begin{0};  // first GL call of the frame being drawn (debug)
+
+// Debug: the first draw call after a swap marks when Cobalt started drawing
+// the next frame.
+void ShimDrawArrays(SbGlEnum mode, SbGlInt32 first, SbGlSizei count) {
+  if (!g_frame_begin) g_frame_begin = NowUs();
+  r_gl.glDrawArrays(mode, first, count);
+}
+void ShimDrawElements(SbGlEnum mode, SbGlSizei count, SbGlEnum type, const void* indices) {
+  if (!g_frame_begin) g_frame_begin = NowUs();
+  r_gl.glDrawElements(mode, count, type, indices);
+}
+
+uint32_t FrameRowsHash() {
+  static std::vector<uint8_t> row;
+  row.resize(static_cast<size_t>(g.w) * 4);
+  uint32_t h = 2166136261u;
+  for (int i = 1; i <= 4; i++) {
+    r_gl.glReadPixels(0, g.h * i / 5, g.w, 1, 0x1908 /* GL_RGBA */, 0x1401 /* GL_UNSIGNED_BYTE */, row.data());
+    for (uint8_t b : row) h = (h ^ b) * 16777619u;
+  }
+  return h;
+}
+
 SbEglBoolean ShimSwapBuffers(SbEglDisplay dpy, SbEglSurface s) {
   if (s != g.cobalt_surf) return r_egl.eglSwapBuffers(dpy, s);
   long n = ++g_swaps;
@@ -349,9 +378,43 @@ SbEglBoolean ShimSwapBuffers(SbEglDisplay dpy, SbEglSurface s) {
     PLOG("display: search page %s", v == 3 ? "showing, with its SEARCH button" : v ? "showing" : "not showing");
     g_search_probe = 2 + v;
   }
+  static int64_t lat_at = 0;
+  static uint32_t lat_base = 0;
+  static int lat_frames = 0;
+  static std::string lat_trace;  // per frame: drawing started / swap done, ms after the input
+  bool lat_changed = false;
+  int64_t frame_begin = g_frame_begin.exchange(0);
+  if (g_cfg.debug) {
+    if (int64_t m = g_lat_mark.exchange(0)) {
+      lat_at = m;
+      lat_base = FrameRowsHash();
+      lat_frames = 0;
+      lat_trace.clear();
+    } else if (lat_at) {
+      char b[48];
+      snprintf(b, sizeof b, " %lld-", (long long)(frame_begin - lat_at) / 1000);
+      lat_trace += b;
+      lat_frames++;
+      lat_changed = FrameRowsHash() != lat_base;
+      if (!lat_changed && NowUs() - lat_at > 2000000) {
+        PLOG("latency: no change on screen within 2 s (%d frames)", lat_frames);
+        lat_at = 0;
+      }
+    }
+  }
   OverlayDraw(g.w, g.h);  // on-screen remote, over Cobalt's frame
   if (WantGrab(n)) GrabFrame(n);  // what the user sees
   SDL_GL_SwapBuffers();
+  if (lat_at && lat_frames) {
+    char b[24];
+    snprintf(b, sizeof b, "%lld", (long long)(NowUs() - lat_at) / 1000);
+    lat_trace += b;
+  }
+  if (lat_changed) {
+    PLOG("latency: input -> screen %lld ms (frame %d after it); frames drawn (ms):%s", (long long)(NowUs() - lat_at) / 1000,
+         lat_frames, lat_trace.c_str());
+    lat_at = 0;
+  }
   // SDL's swap may fail after the card is maximized (stale surface). Consume
   // the error here so Cobalt doesn't see it, and pick up SDL's new surface
   // once its event pump (below) has made it current.
@@ -719,6 +782,10 @@ bool LoadTables() {
   g_gl.glCompileShader = ShimCompileShader;
   g_gl.glShaderSource = ShimShaderSource;
   g_gl.glLinkProgram = ShimLinkProgram;
+  if (g_cfg.debug) {
+    g_gl.glDrawArrays = ShimDrawArrays;
+    g_gl.glDrawElements = ShimDrawElements;
+  }
   if (g_cfg.egl_trace) TraceEglTable();
   return true;
 }
@@ -933,6 +1000,9 @@ void RequestPageTransformUpdate() {
   SendEvent(kSbEventTypeWindowSizeChanged, &d);
 }
 void AskSearchPage() { g_search_probe = 1; }
+void LatencyMark() {
+  if (g_cfg.debug) g_lat_mark = NowUs();
+}
 int SearchPageAnswer() {
   int v = g_search_probe;
   if (v < 2) return -1;

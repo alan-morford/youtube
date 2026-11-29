@@ -1,5 +1,9 @@
 // On-screen remote control (overlay.cc).
 #pragma once
+#include <stdint.h>
+
+#include <vector>
+
 #include "starboard/key.h"
 
 enum OverlayKey {
@@ -15,7 +19,6 @@ enum OverlayKey {
   kOverlayPause,
   kOverlayPrevious,
   kOverlayNext,
-  kOverlayKeyboard,    // summons the webOS keyboard
   kOverlayToggle,  // shows (button) / hides (arrow at the remote's top) the remote
 };
 
@@ -34,3 +37,6 @@ SbKey OverlaySbKey(OverlayKey k);
 bool OverlayRepeats(OverlayKey k);
 // The user chose to see the whole 16:9 page (letterboxed) instead of the crop.
 bool OverlayWidescreen();
+// The update popup (updater.cc): an RGBA image (not premultiplied) drawn at
+// screen (x, y) over a dimmed screen, above everything. nullptr hides it.
+void OverlaySetPopup(const std::vector<uint8_t>* rgba, int w, int h, int x, int y);

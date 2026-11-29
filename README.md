@@ -15,11 +15,14 @@ for webOS, following the approach of the PS Vita port
   or the whole 16:9 page (widescreen button); videos always letterboxed
 - On-screen remote: touchpad with OK, Back, widescreen, previous / captions /
   play-pause / next; hides to a button
-- Keyboard button: jumps to search and opens the webOS keyboard; already on
-  the search page, it just opens the keyboard. Enter on the webOS keyboard
-  searches for what was typed, and the keyboard hides when a video starts
+- Search: tap the search box on YouTube's search page to open the webOS
+  keyboard. Enter searches for what was typed; the keyboard hides on Back, a
+  tap elsewhere, or when a video starts
 - Touch: tap to click, swipe to move, two-finger tap for Back
 - Carding the app pauses the video; opening the card resumes it
+- Update check: once per launch the app looks at this repository's releases;
+  when a newer one has an .ipk it offers it, and "Update" hands it to Preware
+  to install (needs webOS CE's TLS 1.3 curl, which CE ships)
 - Self-contained ipk: bundles glibc 2.19, runs in the standard PDK jail; all
   personal data (sign-in, settings, cache) stays in the app's folder and is
   removed with the app

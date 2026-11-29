@@ -53,12 +53,8 @@ const Button kMedia[] = {
     {kOverlayNext, 314, 26, true},
 };
 constexpr float kHideX = 173, kHideY = -18;  // the hide arrow (design px)
-constexpr float kKbX = 34, kKbY = -18;       // keyboard button in the same strip
 
 constexpr float kShowX = 980, kShowY = 724, kShowR = 30;  // show button (screen px)
-// While the remote is minimized and no video is open, a keyboard button sits
-// beside the show button.
-constexpr float kKbFloatX = 906, kKbFloatY = 724, kKbFloatR = 30;  // same size as the show button
 
 // First run (no remote.txt yet): remote minimized, and the whole page shown,
 // so sign-in's QR code and the account buttons on the right are visible.
@@ -201,15 +197,6 @@ void Chevron(float cx, float cy, float dx, float dy, float size, float w) {
   DSeg(bx - px * size, by - py * size, tipx, tipy, w);
 }
 
-// Keyboard icon in screen px: an outlined key block, three rows of keys
-// (dots) and a space bar, |u| = 1 design px.
-void KeyboardIcon(float cx, float cy, float u) {
-  SBox(cx - 12 * u, cy - 8 * u, cx + 12 * u, cy + 8 * u, 2.5f * u, 1.8f * u);
-  for (int row = 0; row < 2; row++)
-    for (int i = 0; i < 5; i++) SCircle(cx + (i - 2) * 4.2f * u, cy + (row * 4 - 4) * u, 1.1f * u);
-  SSeg(cx - 5 * u, cy + 4 * u, cx + 5 * u, cy + 4 * u, 1.8f * u);
-}
-
 void Icon(OverlayKey k, float x, float y, bool alt) {  // design px, centered
   switch (k) {
     case kOverlayBack:  // arrow pointing left
@@ -316,6 +303,81 @@ constexpr float kAlpha = 0.86f;  // a little see-through, so video shows behind 
 
 bool InBox(const Box& b, float dx, float dy) { return dx >= b.x0 && dx <= b.x1 && dy >= b.y0 && dy <= b.y1; }
 
+// ---- the update popup (updater.cc): an RGBA image over a dimmed screen
+pthread_mutex_t g_popup_mu = PTHREAD_MUTEX_INITIALIZER;
+std::vector<uint8_t> g_popup_px;  // a new image to upload (under g_popup_mu)
+bool g_popup_new = false;          // under g_popup_mu
+std::atomic<bool> g_popup_on{false};
+int g_popup_w = 0, g_popup_h = 0, g_popup_x = 0, g_popup_y = 0;  // under g_popup_mu
+uint32_t g_popup_tex = 0, g_tex_prog = 0;  // render thread
+int32_t g_tex_loc_screen = -1, g_tex_loc_rect = -1, g_tex_loc_sampler = -1;
+
+bool InitTexProgram() {
+  if (g_tex_prog) return true;
+  const char* vs =
+      "attribute vec2 a_pos; uniform vec2 u_screen; uniform vec4 u_rect; varying vec2 v_uv;"
+      "void main() { v_uv = (a_pos - u_rect.xy) / u_rect.zw;"
+      " gl_Position = vec4(a_pos.x / u_screen.x * 2.0 - 1.0, 1.0 - a_pos.y / u_screen.y * 2.0, 0.0, 1.0); }";
+  const char* fs =
+      "precision mediump float; uniform sampler2D u_tex; varying vec2 v_uv;"
+      "void main() { gl_FragColor = texture2D(u_tex, v_uv); }";
+  uint32_t p = gl->glCreateProgram();
+  gl->glAttachShader(p, Compile(0x8B31, vs));
+  gl->glAttachShader(p, Compile(0x8B30, fs));
+  gl->glBindAttribLocation(p, 0, "a_pos");
+  gl->glLinkProgram(p);
+  int32_t ok = 0;
+  gl->glGetProgramiv(p, 0x8B82, &ok);
+  if (!ok) {
+    PLOG("overlay: popup program failed to link");
+    return false;
+  }
+  g_tex_prog = p;
+  g_tex_loc_screen = gl->glGetUniformLocation(p, "u_screen");
+  g_tex_loc_rect = gl->glGetUniformLocation(p, "u_rect");
+  g_tex_loc_sampler = gl->glGetUniformLocation(p, "u_tex");
+  return true;
+}
+
+void DrawPopup(int screen_w, int screen_h) {
+  if (!g_popup_on) return;
+  int x, y, w, h;
+  int32_t active = 0, bound = 0;
+  gl->glGetIntegerv(0x84E0 /* ACTIVE_TEXTURE */, &active);
+  gl->glActiveTexture(0x84C0 /* TEXTURE0 */);
+  gl->glGetIntegerv(0x8069 /* TEXTURE_BINDING_2D */, &bound);
+  pthread_mutex_lock(&g_popup_mu);
+  x = g_popup_x, y = g_popup_y, w = g_popup_w, h = g_popup_h;
+  if (g_popup_new) {
+    if (!g_popup_tex) gl->glGenTextures(1, &g_popup_tex);
+    gl->glBindTexture(0x0DE1, g_popup_tex);
+    gl->glTexParameteri(0x0DE1, 0x2801 /* MIN_FILTER */, 0x2601 /* LINEAR */);
+    gl->glTexParameteri(0x0DE1, 0x2800 /* MAG_FILTER */, 0x2601);
+    gl->glTexParameteri(0x0DE1, 0x2802 /* WRAP_S */, 0x812F /* CLAMP_TO_EDGE */);
+    gl->glTexParameteri(0x0DE1, 0x2803 /* WRAP_T */, 0x812F);
+    gl->glTexImage2D(0x0DE1, 0, 0x1908 /* RGBA */, w, h, 0, 0x1908, 0x1401, g_popup_px.data());
+    g_popup_new = false;
+    std::vector<uint8_t>().swap(g_popup_px);
+  }
+  pthread_mutex_unlock(&g_popup_mu);
+  // dim everything behind it, like YouTube's own dialogs
+  Color(0, 0.6f);
+  SBox(-4, -4, screen_w + 4, screen_h + 4, 0);
+  if (g_popup_tex && InitTexProgram()) {
+    gl->glUseProgram(g_tex_prog);
+    gl->glUniform2f(g_tex_loc_screen, static_cast<float>(screen_w), static_cast<float>(screen_h));
+    gl->glUniform4f(g_tex_loc_rect, x, y, w, h);
+    gl->glUniform1i(g_tex_loc_sampler, 0);
+    gl->glBindTexture(0x0DE1, g_popup_tex);
+    float v[8] = {float(x), float(y), float(x + w), float(y), float(x), float(y + h), float(x + w), float(y + h)};
+    gl->glVertexAttribPointer(0, 2, 0x1406, 0, 0, v);
+    gl->glDrawArrays(0x0005, 0, 4);
+    gl->glUseProgram(g_prog);
+  }
+  gl->glBindTexture(0x0DE1, bound);
+  gl->glActiveTexture(active);
+}
+
 
 }  // namespace
 
@@ -348,21 +410,12 @@ void OverlayDraw(int screen_w, int screen_h) {
     SCircle(kShowX, kShowY - 6, 2.8f);
     SSeg(kShowX - 3, kShowY + 2.5f, kShowX + 3, kShowY + 2.5f, 1.6f);
     SSeg(kShowX - 3, kShowY + 7, kShowX + 3, kShowY + 7, 1.6f);
-    if (!PlayerVideoActive()) {
-      bool kb_on = pressed == kOverlayKeyboard;
-      Color(kb_on ? 0.35f : kPanel, 0.85f);
-      SCircle(kKbFloatX, kKbFloatY, kKbFloatR);
-      Color(kIcon, 0.95f);
-      KeyboardIcon(kKbFloatX, kKbFloatY, 0.95f);
-    }
   } else {
     Color(kPanel, kAlpha);  // backing panel
     SBox(kOriginX - S(6), kOriginY - S(6), X(kDesignW), Y(kDesignH), S(22));
     bool hide_on = g_toggle_pressed;  // hide arrow
     Color(hide_on ? 1 : kIcon, 1);
     Chevron(kHideX, kHideY, 0, 1, hide_on ? 9 : 8, hide_on ? 3 : 2.4f);
-    Color(pressed == kOverlayKeyboard ? 1 : kIcon, 1);
-    KeyboardIcon(X(kKbX), Y(kKbY), S(pressed == kOverlayKeyboard ? 1.15f : 1.0f));
 
     bool pad_dir = pressed == kOverlayUp || pressed == kOverlayDown || pressed == kOverlayLeft ||
                    pressed == kOverlayRight;
@@ -402,7 +455,19 @@ void OverlayDraw(int screen_w, int screen_h) {
       Icon(b.key, b.x, kMediaY, b.key == kOverlayPause && !playing);
     }
   }
+  DrawPopup(screen_w, screen_h);
   Restore(st);
+}
+
+void OverlaySetPopup(const std::vector<uint8_t>* rgba, int w, int h, int x, int y) {
+  pthread_mutex_lock(&g_popup_mu);
+  if (rgba) {
+    g_popup_px = *rgba;
+    g_popup_w = w, g_popup_h = h, g_popup_x = x, g_popup_y = y;
+    g_popup_new = true;
+  }
+  g_popup_on = rgba != nullptr;
+  pthread_mutex_unlock(&g_popup_mu);
 }
 
 OverlayHit OverlayHitTest(float x, float y) {
@@ -412,14 +477,11 @@ OverlayHit OverlayHitTest(float x, float y) {
     dx = x - kShowX;
     dy = y - kShowY;
     if (dx * dx + dy * dy <= (kShowR + 12) * (kShowR + 12)) return {true, kOverlayToggle};
-    dx = x - kKbFloatX;
-    dy = y - kKbFloatY;
-    if (!PlayerVideoActive() && dx * dx + dy * dy <= (kKbFloatR + 8) * (kKbFloatR + 8)) return {true, kOverlayKeyboard};
     return {false, kOverlayNone};
   }
   float u = (x - kOriginX) / kScale, v = (y - kOriginY) / kScale + kTop;  // design px
   if (u < -8 || v < kTop - 8 || u > kDesignW + 4 || v > kDesignH + 4) return {false, kOverlayNone};
-  if (v < kPad.y0) return {true, u < 80 ? kOverlayKeyboard : kOverlayToggle};  // header strip
+  if (v < kPad.y0) return {true, kOverlayToggle};  // header strip: the hide arrow
   if (InBox(kPad, u, v)) {
     dx = u - kPadCx;
     dy = v - kPadCy;

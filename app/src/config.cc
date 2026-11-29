@@ -58,7 +58,7 @@ void ConfigLoad(const std::string& app_dir, const std::string& data_dir) {
   g_cfg.fonts = app_dir + "/fonts";
   g_cfg.data = data_dir;
   // Inside the app's own folder (cryptofs, not FAT: Cobalt's disk cache on
-  // FAT /media/internal stalled YouTube's start-up), capped at 8 MB
+  // FAT /media/internal stalled YouTube's start-up), capped at 32 MB
   // (kSbMaxSystemPathCacheDirectorySize). Uninstalling removes it.
   g_cfg.cache = data_dir + "/cache";
   g_cfg.firmware = ReadFirmware();
