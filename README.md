@@ -15,14 +15,15 @@ for webOS, following the approach of the PS Vita port
   or the whole 16:9 page (widescreen button); videos always letterboxed
 - On-screen remote: touchpad with OK, Back, widescreen, previous / captions /
   play-pause / next; hides to a button
-- Search: tap the search box on YouTube's search page to open the webOS
-  keyboard. Enter searches for what was typed; the keyboard hides on Back, a
-  tap elsewhere, or when a video starts
+- Search: tap a search bar (on the search page, or on Home, Music, News and
+  the other tabs) to open the webOS keyboard. Enter searches for what was
+  typed; the keyboard hides on Back, a tap elsewhere, or when a video starts
 - Touch: tap to click, swipe to move, two-finger tap for Back
 - Carding the app pauses the video; opening the card resumes it
 - Update check: once per launch the app looks at this repository's releases;
-  when a newer one has an .ipk it offers it, and "Update" hands it to Preware
-  to install (needs webOS CE's TLS 1.3 curl, which CE ships)
+  when a newer one has an .ipk it shows its "What's new" (scrollable), and
+  "Update" hands the ipk to Preware to install (needs webOS CE's TLS 1.3
+  curl, which CE ships)
 - Self-contained ipk: bundles glibc 2.19, runs in the standard PDK jail; all
   personal data (sign-in, settings, cache) stays in the app's folder and is
   removed with the app
@@ -36,13 +37,15 @@ for webOS, following the approach of the PS Vita port
   H.264. Sign in (QR code or yt.be/activate) to watch them.
 - No DRM at all, so rentals and purchased films don't play, signed in or not.
 - 480p uses a lot of CPU and can drop frames on busy scenes.
-- Sign-in and settings live inside the app's folder: uninstalling or
-  reinstalling signs you out.
+- Sign-in and settings live inside the app's folder: uninstalling signs you
+  out. Installing a new version over the old one keeps them.
 
 ## Install
 
-Install `com.youtube.touchpad_0.2.0.ipk` like any other ipk (e.g. with a
-homebrew installer, or `novacom` + `appinstaller/installNoVerify`).
+Install `com.youtube.touchpad_0.3.0.ipk` from the
+[releases](https://github.com/alan-morford/youtube/releases) like any other
+ipk (e.g. with Preware or another homebrew installer, or `novacom` +
+`appinstaller/installNoVerify`). Later versions are offered by the app itself.
 
 ## Build
 
@@ -53,12 +56,14 @@ toolchain/setup.sh                       # cross GCC, sysroot (glibc 2.19), PDK
 spikes/s3-evergreen-load/fetch-evergreen.sh   # Cobalt Evergreen 25.lts (arm-softfp)
 spikes/s4-decode-bench/build-ffmpeg.sh   # static FFmpeg (h264/aac/opus, NEON)
 source ~/webos-yt-work/env.sh
-make -C app ipk                          # -> ~/webos-yt-work/out/com.youtube.touchpad_0.2.0.ipk
+make -C app ipk                          # -> ~/webos-yt-work/out/com.youtube.touchpad_0.3.0.ipk
 ```
 
 `tools/run-spike.sh install|launch|close|remove|log app` drives a device over
 `novacom` (`DEVICE=<nduid>` when several are attached). Putting `debug=1` in
-the app's `data/config.txt` turns on its log and test hooks.
+the app's `data/config.txt` turns on its log and test hooks;
+`tools/measure-launch.sh` and `tools/measure-latency.sh` then time a launch
+and the input-to-screen latency.
 
 ## Layout
 
