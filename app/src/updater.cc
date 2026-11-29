@@ -16,6 +16,7 @@
 //   with webOS's Prelude font) and shown by overlay.cc over everything. It
 //   waits while a video plays. While it is up it takes every touch; Back
 //   (Esc, two-finger tap) dismisses it.
+#include <ctype.h>
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <math.h>
@@ -331,7 +332,39 @@ void DrawText(Canvas* c, Ttf* t, void* f, const std::string& s, int x, int y, Rg
 
 // Release notes (GitHub markdown) as plain lines: headings and bold lose their
 // marks, list items get a bullet.
-std::vector<std::string> NoteLines(const std::string& md) {
+// A heading line: "## Title" or a line that is all bold ("**Title**").
+bool IsHeading(const std::string& l) {
+  size_t k = l.find_first_not_of(' ');
+  if (k == std::string::npos) return false;
+  if (l[k] == '#') return true;
+  std::string t = l.substr(k);
+  while (!t.empty() && (t.back() == '\r' || t.back() == ' ')) t.pop_back();
+  return t.size() > 4 && t.compare(0, 2, "**") == 0 && t.compare(t.size() - 2, 2, "**") == 0;
+}
+
+// The "What's new" section of the release notes when there is one (up to the
+// next heading), else all of them.
+std::string WhatsNew(const std::string& md) {
+  std::string lower = md;
+  for (char& ch : lower) ch = char(tolower(static_cast<unsigned char>(ch)));
+  size_t h = lower.find("what's new");
+  if (h == std::string::npos) h = lower.find("what\xE2\x80\x99s new");
+  if (h == std::string::npos) return md;
+  size_t start = md.find('\n', h);
+  if (start == std::string::npos) return md;
+  start++;
+  size_t i = start;
+  while (i < md.size()) {
+    size_t e = md.find('\n', i);
+    if (e == std::string::npos) e = md.size();
+    if (IsHeading(md.substr(i, e - i))) return md.substr(start, i - start);
+    i = e + 1;
+  }
+  return md.substr(start);
+}
+
+std::vector<std::string> NoteLines(const std::string& md_all) {
+  std::string md = WhatsNew(md_all);
   std::vector<std::string> out;
   size_t i = 0;
   while (i <= md.size()) {
@@ -419,6 +452,7 @@ bool Compose(const std::string& version, const std::string& local, const std::st
   c->Box(0, 0, kW, h, 24, kPanel);
   DrawText(c, &ttf, title, "Update available", kPad, y_title, kText);
   DrawText(c, &ttf, body, "YouTube " + version + " is ready to install. You have " + local + ".", kPad, y_sub, kSubtle);
+  // (notes: the release's "What's new" list)
   for (size_t i = 0; i < lines.size(); i++) DrawText(c, &ttf, body, lines[i], kPad, y_notes + int(i) * (bh + 4), kText);
 
   const char* kLater = "Not now";

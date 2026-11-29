@@ -96,7 +96,9 @@ ipk: check $(FONTS)/fonts.xml
 	mkdir -p $(STAGE)/glibc && for l in $(GLIBC_LIBS); do cp -L $(SYSROOT)/usr/lib/$$l $(STAGE)/glibc/$$l; done
 	$(CROSS_PREFIX)strip --strip-debug $(STAGE)/$(BIN) $(STAGE)/glibc/*
 	cp -r $(EG)/lib $(EG)/content $(EG)/manifest.json $(FONTS) $(STAGE)/
-	cat $(EG)/content/ssl/certs/*.0 > $(STAGE)/ca-certs.pem  # updater.cc: curl --cacert
+	# updater.cc: curl --cacert. A newline after each file: some lack one, and
+	# "-----END CERTIFICATE----------BEGIN..." made curl reject the bundle.
+	for f in $(EG)/content/ssl/certs/*.0; do cat $$f; echo; done > $(STAGE)/ca-certs.pem
 	printf '%s\n' '{' \
 	  '  "id": "$(APP_ID)",' \
 	  '  "version": "$(VERSION)",' \
