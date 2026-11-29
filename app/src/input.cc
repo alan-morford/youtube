@@ -259,6 +259,10 @@ void TouchDown(int finger, float x, float y) {
 }
 
 void TouchMove(int finger, float x, float y) {
+  if (finger == 0 && g_popup_finger[0]) {  // screen px, like the popup
+    UpdaterTouchMove(y);
+    return;
+  }
   if (finger >= 0 && finger < 10 && (g_remote[finger].active || g_popup_finger[finger])) return;
   ToPage(&x, &y);
   if (finger != 0 || !t.down) return;

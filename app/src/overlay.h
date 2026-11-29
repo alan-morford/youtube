@@ -39,4 +39,8 @@ bool OverlayRepeats(OverlayKey k);
 bool OverlayWidescreen();
 // The update popup (updater.cc): an RGBA image (not premultiplied) drawn at
 // screen (x, y) over a dimmed screen, above everything. nullptr hides it.
-void OverlaySetPopup(const std::vector<uint8_t>* rgba, int w, int h, int x, int y);
+// The notes (nw x nh) show through a view at panel (vx, vy), vh tall,
+// scrolled by OverlaySetPopupScroll (px).
+void OverlaySetPopup(const std::vector<uint8_t>* rgba, int w, int h, int x, int y, const std::vector<uint8_t>* notes,
+                     int nw, int nh, int vx, int vy, int vh);
+void OverlaySetPopupScroll(int px);

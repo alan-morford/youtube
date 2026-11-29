@@ -116,6 +116,7 @@ void UpdaterStart();
 bool UpdaterPump();     // main thread; false = quit (Preware is installing an update)
 bool UpdaterVisible();
 void UpdaterTouch(bool down, float x, float y);  // screen px, while visible
+void UpdaterTouchMove(float y);                   // finger 0 dragging: scrolls the notes
 void UpdaterDismiss();
 // osk.cc: the webOS virtual keyboard
 void OskShow();

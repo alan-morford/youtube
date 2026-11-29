@@ -411,8 +411,10 @@ std::vector<std::string> Wrap(Ttf* t, void* f, const std::string& line, int widt
 }
 
 struct Popup {
-  Canvas* canvas = nullptr;
+  Canvas* canvas = nullptr;  // the panel: title, version line, "What's new", buttons
+  Canvas* notes = nullptr;   // the notes, as tall as they need; shown through view[]
   int later[4] = {}, update[4] = {};  // button boxes, image px: x0 y0 x1 y1
+  int view[4] = {};          // the notes' scrolling area, image px: x0 y0 x1 y1
 };
 
 bool Compose(const std::string& version, const std::string& local, const std::string& notes, Popup* out) {
@@ -432,19 +434,18 @@ bool Compose(const std::string& version, const std::string& local, const std::st
     if (button) ttf.CloseFont(button);
     return false;
   }
-  constexpr int kW = 620, kPad = 36, kMaxNoteLines = 10;
+  // A fixed size: ten lines of notes' room (the user liked it), of which the
+  // "What's new" heading takes one; longer notes scroll inside it.
+  constexpr int kW = 620, kPad = 36, kRoomLines = 10, kMaxNotesPx = 4000;  // GL textures: <= 4096
   int text_w = kW - 2 * kPad;
+  int th = ttf.FontHeight(title), bh = ttf.FontHeight(body), lh = bh + 4;
   std::vector<std::string> lines;
   for (auto& l : NoteLines(notes))
     for (auto& w : Wrap(&ttf, body, l, text_w)) lines.push_back(w);
-  if (int(lines.size()) > kMaxNoteLines) {
-    lines.resize(kMaxNoteLines);
-    lines.back() += " \xE2\x80\xA6";
-  }
-  int th = ttf.FontHeight(title), bh = ttf.FontHeight(body);
-  int y_title = kPad, y_sub = y_title + th + 6, y_notes = y_sub + bh + 22;
-  int notes_h = lines.empty() ? 0 : int(lines.size()) * (bh + 4) + 8;
-  int y_buttons = y_notes + notes_h + 18;
+  if (int(lines.size()) * lh > kMaxNotesPx) lines.resize(kMaxNotesPx / lh);
+  int y_title = kPad, y_sub = y_title + th + 6, y_heading = y_sub + bh + 22;
+  int y_view = y_heading + lh + 6, view_h = kRoomLines * lh + 8 - lh - 6;
+  int y_buttons = y_view + view_h + 18;
   constexpr int kBtnH = 54;
   int h = y_buttons + kBtnH + kPad;
 
@@ -452,8 +453,11 @@ bool Compose(const std::string& version, const std::string& local, const std::st
   c->Box(0, 0, kW, h, 24, kPanel);
   DrawText(c, &ttf, title, "Update available", kPad, y_title, kText);
   DrawText(c, &ttf, body, "YouTube " + version + " is ready to install. You have " + local + ".", kPad, y_sub, kSubtle);
-  // (notes: the release's "What's new" list)
-  for (size_t i = 0; i < lines.size(); i++) DrawText(c, &ttf, body, lines[i], kPad, y_notes + int(i) * (bh + 4), kText);
+  DrawText(c, &ttf, button, "What's new", kPad, y_heading, kText);
+  // The notes on their own transparent canvas, drawn by overlay.cc clipped
+  // to the view and shifted by the scroll offset.
+  auto* n = new Canvas(text_w, std::max(1, int(lines.size()) * lh));
+  for (size_t i = 0; i < lines.size(); i++) DrawText(n, &ttf, body, lines[i], 0, int(i) * lh, kText);
 
   const char* kLater = "Not now";
   const char* kUpdate = "Update";
@@ -470,9 +474,11 @@ bool Compose(const std::string& version, const std::string& local, const std::st
   ttf.CloseFont(button);
 
   out->canvas = c;
-  int l[4] = {lx0, y_buttons, lx1, y1}, u[4] = {ux0, y_buttons, ux1, y1};
+  out->notes = n;
+  int l[4] = {lx0, y_buttons, lx1, y1}, u[4] = {ux0, y_buttons, ux1, y1}, v[4] = {kPad, y_view, kPad + text_w, y_view + view_h};
   memcpy(out->later, l, sizeof l);
   memcpy(out->update, u, sizeof u);
+  memcpy(out->view, v, sizeof v);
   return true;
 }
 
@@ -484,6 +490,12 @@ std::atomic<bool> g_have{false}, g_visible{false};
 int g_x0 = 0, g_y0 = 0;        // screen position of the shown popup (main thread)
 Popup g_shown;                 // main thread
 int g_pressed = 0;             // 1 later, 2 update (main thread)
+// Scrolling the notes (main thread): a drag anywhere on the popup.
+int g_scroll = 0, g_scroll_max = 0;
+float g_drag_y = 0;
+int g_drag_scroll = 0;
+bool g_dragging = false;
+constexpr float kDragSlop = 12;  // px before a touch is a drag rather than a press
 int64_t g_quit_at = 0;         // main thread
 
 std::string LocalVersion() {
@@ -495,7 +507,19 @@ std::string LocalVersion() {
 void* CheckThread(void*) {
   usleep(kCheckDelayUs);
   std::string local = LocalVersion(), body;
-  if (!Fetch(kReleasesUrl, &body)) return nullptr;
+  // Debug builds: <data>/update-test.json (a GitHub release list) stands in
+  // for GitHub, to try the popup with any notes.
+  std::string test = g_cfg.data + "/update-test.json";
+  FILE* f = g_cfg.debug ? fopen(test.c_str(), "r") : nullptr;
+  if (f) {
+    char buf[8192];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) body.append(buf, n);
+    fclose(f);
+    PLOG("update: using %s", test.c_str());
+  } else if (!Fetch(kReleasesUrl, &body)) {
+    return nullptr;
+  }
   Json root;
   Parser ps{body.data(), body.data() + body.size()};
   if (!ps.Value(&root) || root.type != Json::kArr) {
@@ -547,7 +571,7 @@ bool In(const int* b, float x, float y) {
 void Hide() {
   g_visible = false;
   g_pressed = 0;
-  OverlaySetPopup(nullptr, 0, 0, 0, 0);
+  OverlaySetPopup(nullptr, 0, 0, 0, 0, nullptr, 0, 0, 0, 0, 0);
 }
 
 std::string JsonEscape(const std::string& s) {
@@ -595,14 +619,23 @@ bool UpdaterPump() {
     g_ready = Popup();
     pthread_mutex_unlock(&g_mu);
     g_have = false;
-    if (!p.canvas) return true;
+    if (!p.canvas || !p.notes) return true;
     g_shown = p;
+    // Screen px, centered: the overlay draws over Cobalt's finished frame
+    // and touches reach it before any page mapping, so the crop zoom and
+    // widescreen modes don't move it.
     g_x0 = (DisplayWidth() - p.canvas->w) / 2;
     g_y0 = (DisplayHeight() - p.canvas->h) / 2;
+    int view_h = p.view[3] - p.view[1];
+    g_scroll = 0;
+    g_scroll_max = std::max(0, p.notes->h - view_h);
     OskHide();
-    OverlaySetPopup(&p.canvas->px, p.canvas->w, p.canvas->h, g_x0, g_y0);
+    OverlaySetPopup(&p.canvas->px, p.canvas->w, p.canvas->h, g_x0, g_y0, &p.notes->px, p.notes->w, p.notes->h,
+                    p.view[0], p.view[1], view_h);
     delete p.canvas;
+    delete p.notes;
     g_shown.canvas = nullptr;
+    g_shown.notes = nullptr;
     g_visible = true;
     g_last_input_us = NowUs();  // a frame soon, so it appears
     PLOG("update: popup shown");
@@ -612,22 +645,44 @@ bool UpdaterPump() {
 
 bool UpdaterVisible() { return g_visible; }
 
-// Touches while the popup is up (screen px). Buttons act on release.
+// Touches while the popup is up (screen px). Buttons act on release, unless
+// the finger dragged: then it scrolled the notes.
 void UpdaterTouch(bool down, float x, float y) {
   if (!g_visible) return;
   int hit = In(g_shown.update, x, y) ? 2 : In(g_shown.later, x, y) ? 1 : 0;
   if (down) {
     g_pressed = hit;
+    g_drag_y = y;
+    g_drag_scroll = g_scroll;
+    g_dragging = false;
     return;
   }
   int was = g_pressed;
   g_pressed = 0;
+  if (g_dragging) {
+    g_dragging = false;
+    return;
+  }
   if (!hit || hit != was) return;
   if (hit == 1) {
     PLOG("update: not now");
     Hide();
   } else {
     StartUpdate();
+  }
+  g_last_input_us = NowUs();
+}
+
+void UpdaterTouchMove(float y) {
+  if (!g_visible) return;
+  float dy = y - g_drag_y;
+  if (!g_dragging && fabsf(dy) < kDragSlop) return;
+  g_dragging = true;
+  g_pressed = 0;
+  int s = std::min(std::max(int(g_drag_scroll - dy), 0), g_scroll_max);  // finger up = text up
+  if (s != g_scroll) {
+    g_scroll = s;
+    OverlaySetPopupScroll(s);
   }
   g_last_input_us = NowUs();
 }

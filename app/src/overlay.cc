@@ -16,6 +16,7 @@
 #include <pthread.h>
 #include <string.h>
 
+#include <algorithm>
 #include <atomic>
 #include <string>
 #include <vector>
@@ -305,11 +306,15 @@ bool InBox(const Box& b, float dx, float dy) { return dx >= b.x0 && dx <= b.x1 &
 
 // ---- the update popup (updater.cc): an RGBA image over a dimmed screen
 pthread_mutex_t g_popup_mu = PTHREAD_MUTEX_INITIALIZER;
-std::vector<uint8_t> g_popup_px;  // a new image to upload (under g_popup_mu)
+std::vector<uint8_t> g_popup_px, g_notes_px;  // new images to upload (under g_popup_mu)
 bool g_popup_new = false;          // under g_popup_mu
 std::atomic<bool> g_popup_on{false};
-int g_popup_w = 0, g_popup_h = 0, g_popup_x = 0, g_popup_y = 0;  // under g_popup_mu
-uint32_t g_popup_tex = 0, g_tex_prog = 0;  // render thread
+std::atomic<int> g_notes_scroll{0};
+// under g_popup_mu: the panel at screen (x, y); the notes (nw x nh) seen
+// through the view at panel (vx, vy), vh tall
+int g_popup_w = 0, g_popup_h = 0, g_popup_x = 0, g_popup_y = 0;
+int g_notes_w = 0, g_notes_h = 0, g_view_x = 0, g_view_y = 0, g_view_h = 0;
+uint32_t g_popup_tex = 0, g_notes_tex = 0, g_tex_prog = 0;  // render thread
 int32_t g_tex_loc_screen = -1, g_tex_loc_rect = -1, g_tex_loc_sampler = -1;
 
 bool InitTexProgram() {
@@ -339,40 +344,68 @@ bool InitTexProgram() {
   return true;
 }
 
+void Upload(uint32_t* tex, int w, int h, const std::vector<uint8_t>& px) {
+  if (!*tex) gl->glGenTextures(1, tex);
+  gl->glBindTexture(0x0DE1, *tex);
+  gl->glTexParameteri(0x0DE1, 0x2801 /* MIN_FILTER */, 0x2601 /* LINEAR */);
+  gl->glTexParameteri(0x0DE1, 0x2800 /* MAG_FILTER */, 0x2601);
+  gl->glTexParameteri(0x0DE1, 0x2802 /* WRAP_S */, 0x812F /* CLAMP_TO_EDGE */);
+  gl->glTexParameteri(0x0DE1, 0x2803 /* WRAP_T */, 0x812F);
+  gl->glTexImage2D(0x0DE1, 0, 0x1908 /* RGBA */, w, h, 0, 0x1908, 0x1401, px.data());
+}
+
+void TexQuad(uint32_t tex, int screen_w, int screen_h, float x, float y, float w, float h) {
+  gl->glUseProgram(g_tex_prog);
+  gl->glUniform2f(g_tex_loc_screen, static_cast<float>(screen_w), static_cast<float>(screen_h));
+  gl->glUniform4f(g_tex_loc_rect, x, y, w, h);
+  gl->glUniform1i(g_tex_loc_sampler, 0);
+  gl->glBindTexture(0x0DE1, tex);
+  float v[8] = {x, y, x + w, y, x, y + h, x + w, y + h};
+  gl->glVertexAttribPointer(0, 2, 0x1406, 0, 0, v);
+  gl->glDrawArrays(0x0005, 0, 4);
+  gl->glUseProgram(g_prog);
+}
+
 void DrawPopup(int screen_w, int screen_h) {
   if (!g_popup_on) return;
-  int x, y, w, h;
+  int x, y, w, h, nw, nh, vx, vy, vh;
   int32_t active = 0, bound = 0;
   gl->glGetIntegerv(0x84E0 /* ACTIVE_TEXTURE */, &active);
   gl->glActiveTexture(0x84C0 /* TEXTURE0 */);
   gl->glGetIntegerv(0x8069 /* TEXTURE_BINDING_2D */, &bound);
   pthread_mutex_lock(&g_popup_mu);
   x = g_popup_x, y = g_popup_y, w = g_popup_w, h = g_popup_h;
+  nw = g_notes_w, nh = g_notes_h, vx = g_view_x, vy = g_view_y, vh = g_view_h;
   if (g_popup_new) {
-    if (!g_popup_tex) gl->glGenTextures(1, &g_popup_tex);
-    gl->glBindTexture(0x0DE1, g_popup_tex);
-    gl->glTexParameteri(0x0DE1, 0x2801 /* MIN_FILTER */, 0x2601 /* LINEAR */);
-    gl->glTexParameteri(0x0DE1, 0x2800 /* MAG_FILTER */, 0x2601);
-    gl->glTexParameteri(0x0DE1, 0x2802 /* WRAP_S */, 0x812F /* CLAMP_TO_EDGE */);
-    gl->glTexParameteri(0x0DE1, 0x2803 /* WRAP_T */, 0x812F);
-    gl->glTexImage2D(0x0DE1, 0, 0x1908 /* RGBA */, w, h, 0, 0x1908, 0x1401, g_popup_px.data());
+    Upload(&g_popup_tex, w, h, g_popup_px);
+    Upload(&g_notes_tex, nw, nh, g_notes_px);
     g_popup_new = false;
     std::vector<uint8_t>().swap(g_popup_px);
+    std::vector<uint8_t>().swap(g_notes_px);
   }
   pthread_mutex_unlock(&g_popup_mu);
   // dim everything behind it, like YouTube's own dialogs
   Color(0, 0.6f);
   SBox(-4, -4, screen_w + 4, screen_h + 4, 0);
-  if (g_popup_tex && InitTexProgram()) {
-    gl->glUseProgram(g_tex_prog);
-    gl->glUniform2f(g_tex_loc_screen, static_cast<float>(screen_w), static_cast<float>(screen_h));
-    gl->glUniform4f(g_tex_loc_rect, x, y, w, h);
-    gl->glUniform1i(g_tex_loc_sampler, 0);
-    gl->glBindTexture(0x0DE1, g_popup_tex);
-    float v[8] = {float(x), float(y), float(x + w), float(y), float(x), float(y + h), float(x + w), float(y + h)};
-    gl->glVertexAttribPointer(0, 2, 0x1406, 0, 0, v);
-    gl->glDrawArrays(0x0005, 0, 4);
-    gl->glUseProgram(g_prog);
+  if (g_popup_tex && g_notes_tex && InitTexProgram()) {
+    TexQuad(g_popup_tex, screen_w, screen_h, x, y, w, h);
+    // the notes, clipped to their view (scissor y counts from the bottom)
+    int scroll = g_notes_scroll;
+    int32_t box[4];
+    gl->glGetIntegerv(0x0C10 /* SCISSOR_BOX */, box);
+    gl->glEnable(0x0C11 /* SCISSOR_TEST */);
+    gl->glScissor(x + vx, screen_h - (y + vy + vh), nw, vh);
+    TexQuad(g_notes_tex, screen_w, screen_h, x + vx, y + vy - scroll, nw, nh);
+    gl->glScissor(box[0], box[1], box[2], box[3]);
+    gl->glDisable(0x0C11);
+    if (nh > vh) {  // scrollbar in the right margin
+      float track_x = x + vx + nw + 14, thumb_h = std::max(24.f, float(vh) * vh / nh);
+      float thumb_y = y + vy + (vh - thumb_h) * scroll / float(nh - vh);
+      Color(1, 0.12f);
+      SBox(track_x - 2, y + vy, track_x + 2, y + vy + vh, 2);
+      Color(0.67f, 0.9f);
+      SBox(track_x - 2, thumb_y, track_x + 2, thumb_y + thumb_h, 2);
+    }
   }
   gl->glBindTexture(0x0DE1, bound);
   gl->glActiveTexture(active);
@@ -459,16 +492,22 @@ void OverlayDraw(int screen_w, int screen_h) {
   Restore(st);
 }
 
-void OverlaySetPopup(const std::vector<uint8_t>* rgba, int w, int h, int x, int y) {
+void OverlaySetPopup(const std::vector<uint8_t>* rgba, int w, int h, int x, int y, const std::vector<uint8_t>* notes,
+                     int nw, int nh, int vx, int vy, int vh) {
   pthread_mutex_lock(&g_popup_mu);
-  if (rgba) {
+  if (rgba && notes) {
     g_popup_px = *rgba;
+    g_notes_px = *notes;
     g_popup_w = w, g_popup_h = h, g_popup_x = x, g_popup_y = y;
+    g_notes_w = nw, g_notes_h = nh, g_view_x = vx, g_view_y = vy, g_view_h = vh;
     g_popup_new = true;
   }
-  g_popup_on = rgba != nullptr;
+  g_notes_scroll = 0;
+  g_popup_on = rgba && notes;
   pthread_mutex_unlock(&g_popup_mu);
 }
+
+void OverlaySetPopupScroll(int px) { g_notes_scroll = px; }
 
 OverlayHit OverlayHitTest(float x, float y) {
   LoadState();
