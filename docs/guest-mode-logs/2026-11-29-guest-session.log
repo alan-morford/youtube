@@ -1,0 +1,807 @@
+[   0.046] vitayt (built Nov 29 2026 10:24:54)
+[   0.052] config: app=/media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad data=/media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data cache=/media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/cache firmware=3.2.0
+[   0.060] config: url=(default) jit=1 rasterizer=direct-gles swap_interval=1 quic=0 min_frame_ms=33.3 memory=400 MB image_cache=24 MB
+[   0.068] config: max_video_height=480 filter_gl_extensions=1 gl_trace=0
+[   0.077] config: identity brand=HP model=TouchPad year=2011 type=OTT
+[   0.720] sdl-egl: eglMakeCurrent(0x1, ctx 0x1) = 1 on thread 27851
+[   0.724] gl: EGL table: 10 of 44 entries missing (EGL 1.5 ones are expected): eglCreateSync eglDestroySync eglClientWaitSync eglGetSyncAttrib eglCreateImage eglDestroyImage eglGetPlatformDisplay eglCreatePlatformWindowSurface eglCreatePlatformPixmapSurface eglWaitSync 
+[   0.728] gl: GLES table: 104 of 246 entries missing (ES3-only ones are expected), e.g. glReadBuffer glDrawRangeElements glTexImage3D glTexSubImage3D glCopyTexSubImage3D glCompressedTexImage3D glCompressedTexSubImage3D glGenQueries glDeleteQueries glIsQuery glBeginQuery glEndQuery 
+[   0.732] display: 1024x768 PDL_Init=0 dpy=0x2 ctx=0x1 surf=0x1 config=6 (found)
+[   0.734] gl: Qualcomm / Adreno (TM) 220 / OpenGL ES 2.0 1566933
+[   0.738] gl: advertising GL_OES_rgb8_rgba8 GL_OES_packed_depth_stencil GL_OES_depth24 GL_OES_depth_texture GL_EXT_texture_format_BGRA8888 GL_OES_texture_npot GL_OES_standard_derivatives GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_element_index_uint GL_OES_fragment_precision_high GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_texture_float GL_EXT_texture_filter_anisotropic GL_OES_compressed_ETC1_RGB8_texture GL_OES_fbo_render_mipmap 
+[   0.923] sdl-egl: eglCreateWindowSurface(win (nil)) -> 0x2 on thread 27851
+[   1.054] sdl-egl: eglMakeCurrent(0x2, ctx 0x1) = 1 on thread 27851
+[   1.213] loader: /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/lib/libcobalt.so at 0x2f905000 (32.3 MB) in 152 ms; 209/209 imports bound, 0 to logging stubs
+[   1.216] loader: 74 initializers ran in 0 ms
+[note +1.218s] SbSystemGetExtension (dev.cobalt.extension.Configuration)
+[   1.221] extension dev.cobalt.extension.Configuration: provided
+[note +1.223s] SbSystemGetExtension (dev.cobalt.extension.InstallationManager)
+[   1.226] extension dev.cobalt.extension.InstallationManager: none
+[note +1.228s] SbSystemGetPath (/media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/content)
+[   1.232 cobalt E] [1129/183858.434315:ERROR:util.cc(188)] Failed to get installation manager extension, getting the installation path of the loaded library.
+[note +1.235s] SbSystemGetPath (/media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/content)
+[note +1.241s] SbSystemGetExtension (dev.cobalt.extension.InstallationManager)
+[   1.244] extension dev.cobalt.extension.InstallationManager: none
+[note] SbSystemGetExtension: further calls counted silently
+[   1.248] extension dev.cobalt.extension.PlatformInfo: none
+[   1.251] user agent: Mozilla/5.0 (Linux armv7l; webOS) Cobalt/25.lts.60.1035053-gold (unlike Gecko) v8/8.8.278.17-jit gles Evergreen/5.60.2 Evergreen-Lite Evergreen-Uncompressed Starboard/15, vitayt_OTT_APQ8060_2011/3.2.0 (HP, TouchPad)
+[   1.253] start arg: --viewport=1366x768
+[   1.256] dispatching Start
+[   1.259 cobalt I] [vitayt/27851:1129/183858.464894:INFO:main.cc(76)] Starting application.
+[note +1.263s] SbSystemGetPath (/media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/content)
+[note] SbSystemGetPath: further calls counted silently
+[   1.275] extension dev.cobalt.extension.InstallationManager: none
+[   1.279] extension dev.cobalt.extension.InstallationManager: none
+[   1.281] extension dev.cobalt.extension.PlatformInfo: none
+[note +1.284s] SbSocketWaiterCreate (epoll)
+[   1.294] extension dev.cobalt.extension.CrashHandler: none
+[   1.298] extension dev.cobalt.extension.InstallationManager: none
+[   1.301] extension dev.cobalt.extension.OnScreenKeyboard: none
+[   1.303] extension dev.cobalt.extension.Graphics: provided
+[   1.305] extension dev.cobalt.extension.InstallationManager: none
+[   1.307] extension dev.cobalt.extension.InstallationManager: none
+[   1.308] extension dev.cobalt.extension.PlatformInfo: none
+[   1.310] window: SbWindowCreate(1366x768) -> 1024x768 full screen
+[note +1.315s] SbWindowCreate
+[note +1.324s] SbGetEglInterface
+[   1.326] egl: eglChooseConfig(SURFACE_TYPE=0x5 RED=0x8 GREEN=0x8 BLUE=0x8 ALPHA=0x8 RENDERABLE_TYPE=0x4 ) -> 9 configs, SDL's config 6 included: offering only it
+[   1.327] egl: eglChooseConfig(SURFACE_TYPE=0x5 RED=0x8 GREEN=0x8 BLUE=0x8 ALPHA=0x8 RENDERABLE_TYPE=0x4 ) -> 9 configs, SDL's config 6 included: offering only it
+[   1.329] egl: eglCreateWindowSurface(config 6, ) -> SDL's surface
+[   1.330] egl: Cobalt's window now maps to SDL's surface 0x2 (was 0x1)
+[   1.332] extension dev.cobalt.extension.Graphics: provided
+[   1.333] egl: eglCreateContext(ES2, config 6) -> SDL's context 0x1
+[   1.448] gl: getProcAddress(glGetStringi) -> MISSING
+[   1.477] extension dev.cobalt.extension.Font: none
+[   2.080] extension dev.cobalt.extension.EnhancedAudio: none
+[   2.082] extension dev.cobalt.extension.MediaSettings: none
+[   2.085] extension dev.cobalt.extension.CrashHandler: none
+[   2.087] extension dev.cobalt.extension.LoaderAppMetrics: none
+[   2.088] Start returned
+[   2.364] extension dev.cobalt.extension.JavaScriptCache: none
+[   2.370] extension dev.cobalt.extension.JavaScriptCache: none
+[   2.374] extension dev.cobalt.extension.JavaScriptCache: none
+[   2.378] extension dev.cobalt.extension.JavaScriptCache: none
+[   2.382] extension dev.cobalt.extension.JavaScriptCache: none
+[   2.387] extension dev.cobalt.extension.JavaScriptCache: none
+[   2.388] extension dev.cobalt.extension.JavaScriptCache: none
+[   2.399] extension dev.cobalt.extension.JavaScriptCache: none
+[   2.408] extension dev.cobalt.extension.Ifa: none
+[   2.411] extension dev.cobalt.extension.UrlFetcherObserver: none
+[   2.434] extension dev.cobalt.extension.Graphics: provided
+[   2.442] display: page transform scale 0.750 offset 0.0,96.1 (swap 0)
+[   2.477] extension dev.cobalt.extension.SocketReceiveMultiMsg: none
+[   2.560] egl: eglSwapInterval(1) accepted, not passed to the driver
+[   2.562] egl: swap 1 via SDL_GL_SwapBuffers on thread 28034
+[   2.609] net: resolve www.youtube.com -> 8 address(es) in 72 ms
+[note +2.612s] SbSocketResolve (www.youtube.com)
+[   2.617] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[   2.667] sdl-egl: eglSwapBuffers(0x2) = 1 (current 0x2)
+[   2.702] input: SDL event type 17
+[   2.705] egl: first frame presented
+[note +2.722s] SbSystemHideSplashScreen
+[   2.730] egl: swap 2 via SDL_GL_SwapBuffers on thread 28034
+[   2.738] sdl-egl: eglSwapBuffers(0x2) = 1 (current 0x2)
+[   2.797] egl: swap 3 via SDL_GL_SwapBuffers on thread 28034
+[   2.805] sdl-egl: eglSwapBuffers(0x2) = 1 (current 0x2)
+[   2.866] sdl-egl: eglSwapBuffers(0x2) = 1 (current 0x2)
+[   2.933] sdl-egl: eglSwapBuffers(0x2) = 1 (current 0x2)
+[   3.000] sdl-egl: eglSwapBuffers(0x2) = 1 (current 0x2)
+[   3.091] extension dev.cobalt.extension.JavaScriptCache: none
+[   3.095] extension dev.cobalt.extension.JavaScriptCache: none
+[   3.104] extension dev.cobalt.extension.JavaScriptCache: none
+[   3.122] extension dev.cobalt.extension.JavaScriptCache: none
+[   3.149] extension dev.cobalt.extension.JavaScriptCache: none
+[   3.159] extension dev.cobalt.extension.JavaScriptCache: none
+[   3.180] extension dev.cobalt.extension.JavaScriptCache: none
+[   3.218] extension dev.cobalt.extension.JavaScriptCache: none
+[   5.225] net: resolve www.gstatic.com -> 8 address(es) in 63 ms
+[note +5.228s] SbSocketResolve (www.gstatic.com)
+[   5.250] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[   7.277] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[   7.791] media: SbAudioSinkCreate refused (audio is Phase 3)
+[   8.047] gl: glTexImage2D A8 2048x2048 at 0,0: no data, 0 of 4194304 pixels non-zero (row length 0, align 4)
+[   8.054] gl: glTexSubImage2D A8 420x14 at 0,0: data, 2914 of 5880 pixels non-zero (row length 0, align 1)
+[   8.082] gl: dropping sampler default-precision statements (Adreno 220)
+[   8.515] net: resolve i.ytimg.com -> 8 address(es) in 105 ms
+[note +8.525s] SbSocketResolve (i.ytimg.com)
+[   8.530] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[   8.533] graphics: Cobalt reports the page fully drawn
+[   8.541] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[   8.553] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[   8.568] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[   8.579] gl: glTexSubImage2D A8 500x23 at 12,0: data, 3668 of 11500 pixels non-zero (row length 0, align 1)
+[   9.824] net: resolve eligibility-panelresearch.googlevideo.com -> 6 address(es) in 124 ms
+[note] SbSocketResolve: further calls counted silently
+[   9.886] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[   9.900] gl: glTexSubImage2D A8 512x44 at 0,9: data, 11199 of 22528 pixels non-zero (row length 0, align 1)
+[  10.114] gl: glTexSubImage2D A8 492x24 at 12,36: data, 3998 of 11808 pixels non-zero (row length 0, align 1)
+[  12.092] status: 108 frames (+108 in 10 s), RSS 106 MB, CPU 12.7 s, net rx 2515 kB tx 15 kB, 5 sockets open, 5 connects, 0 errors, input gap max 1359 ms
+[  12.535] net: resolve redirector.googlevideo.com -> 6 address(es) in 41 ms
+[  12.540] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[  12.992] media: can play 'video/mp4; codecs="avc1.42001E"; decode-to-texture=true' key_system=''? yes
+[  13.112] media: can play 'video/mp4; codecs="avc1.42001E"' key_system=''? yes
+[  13.116] media: can play 'audio/mp4; codecs="mp4a.40.2"' key_system=''? yes
+[  13.149] media: can play 'video/webm; codecs="vp9"' key_system=''? no
+[  13.151] media: can play 'video/mp4; codecs="avc1.4d401e"; width=640' key_system=''? yes
+[  13.153] media: can play 'video/mp4; codecs="avc1.4d401e"; width=99999' key_system=''? no
+[  13.155] media: can play 'video/mp4; codecs="avc1.4d401e"; height=360' key_system=''? yes
+[  13.158] media: can play 'video/mp4; codecs="avc1.4d401e"; height=99999' key_system=''? no
+[  13.161] media: can play 'video/mp4; codecs="avc1.4d401e"; framerate=30' key_system=''? yes
+[  13.163] media: can play 'video/mp4; codecs="avc1.4d401e"; framerate=9999' key_system=''? no
+[  13.166] media: can play 'video/webm; codecs="vp9"; width=3840; height=2160; bitrate=2000000' key_system=''? no
+[  13.169] media: can play 'video/mp4; codecs="avc1.4d401e"; bitrate=300000' key_system=''? yes
+[  13.171] media: can play 'video/mp4; codecs="avc1.4d401e"; bitrate=2000000000' key_system=''? yes
+[  13.174] media: can play 'video/mp4; codecs="avc1.4d401e"; eotf=bt709' key_system=''? yes
+[  13.177] media: can play 'video/mp4; codecs="avc1.4d401e"; eotf=catavision' key_system=''? yes
+[  13.180] media: can play 'audio/webm; codecs="opus"' key_system=''? yes
+[  13.182] media: can play 'audio/webm; codecs="opus"; channels=2' key_system=''? yes
+[  13.185] media: can play 'audio/webm; codecs="opus"; channels=99' key_system=''? no
+[  13.187] media: can play 'video/mp4; codecs="avc1.4d401e"; cryptoblockformat=subsample' key_system=''? no
+[  13.191] media: can play 'video/mp4; codecs="avc1.4d401e"; decode-to-texture=false' key_system=''? no
+[  13.195] media: can play 'video/mp4; codecs=av01.0.05M.08' key_system=''? no
+[  13.199] media: can play 'video/mp4; codecs="avc1.4d401e"; experimental=allowed' key_system=''? yes
+[  13.203] media: can play 'video/mp4; codecs="avc1.4d401e"; experimental=invalid' key_system=''? yes
+[  13.207] media: can play 'video/mp4; codecs="avc1.4d401e"; tunnelmode=true' key_system=''? yes
+[  13.210] media: can play 'video/mp4; codecs="avc1.4d401e"; tunnelmode=false' key_system=''? yes
+[  13.455] net: resolve static.doubleclick.net -> 1 address(es) in 16 ms
+[  13.458] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[  13.455] net: resolve rr1---sn-REDACTED.googlevideo.com -> 1 address(es) in 24 ms
+[  13.470] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[  14.028] net: resolve www.google.com -> 1 address(es) in 9 ms
+[  14.031] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[  17.865] update: latest release 0.3.1, this app 0.3.1
+[  19.903] file: rmdir /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/cache/other failed: Directory not empty (39)
+[  20.261] media: can play 'video/webm; codecs="vp9"' key_system='com.youtube.widevine.l3'? no
+[  20.263] media: can play 'video/webm; codecs="vp09.00.21.08"' key_system='com.youtube.widevine.l3'? no
+[  20.266] media: can play 'video/webm; codecs="vp9"' key_system='com.widevine.alpha'? no
+[  20.269] media: can play 'video/webm; codecs="vp09.00.21.08"' key_system='com.widevine.alpha'? no
+[  22.092] status: 249 frames (+141 in 10 s), RSS 118 MB, CPU 23.3 s, net rx 3056 kB tx 48 kB, 8 sockets open, 9 connects, 0 errors, input gap max 90 ms
+[  32.091] status: 394 frames (+145 in 10 s), RSS 114 MB, CPU 27.1 s, net rx 3057 kB tx 49 kB, 8 sockets open, 9 connects, 0 errors, input gap max 114 ms
+[  32.758] egl: 13.4 fps over the last 30 s
+[  35.288] inject: 3 commands
+[  35.292] inject: link https://www.youtube.com/tv?v=dQw4w9WgXcQ
+[  35.583] inject: wait 25000
+[  36.272] media: can play 'video/webm; codecs="vp09.02.51.10.01.09.16.09.00"' key_system=''? no
+[  36.285] media: can play 'video/webm; codecs="vp9"; width=640; height=360; framerate=30' key_system=''? no
+[  36.823] media: can play 'video/webm; codecs="vp09.02.51.10.01.09.16.09.00"; width=3840; height=2160; framerate=30' key_system=''? no
+[  36.827] media: can play 'video/webm; codecs="vp09.02.51.10.01.09.16.09.00"; width=2560; height=1440; framerate=30' key_system=''? no
+[  36.831] media: can play 'video/webm; codecs="vp09.02.51.10.01.09.16.09.00"; width=1920; height=1080; framerate=30' key_system=''? no
+[  36.835] media: can play 'video/webm; codecs="vp9"; width=3840; height=2160; framerate=60' key_system=''? no
+[  36.839] media: can play 'video/webm; codecs="vp9"; width=2560; height=1440; framerate=60' key_system=''? no
+[  36.843] media: can play 'video/webm; codecs="vp9"; width=1920; height=1080; framerate=60' key_system=''? no
+[  36.847] media: can play 'video/webm; codecs="vp9"; width=1280; height=720; framerate=60' key_system=''? no
+[  36.851] media: can play 'video/mp4; codecs="avc1.64001e"; width=1920; height=1080; framerate=60' key_system=''? no
+[  36.857] media: can play 'video/mp4; codecs="avc1.64001e"; width=1280; height=720; framerate=60' key_system=''? no
+[  36.861] media: can play 'video/webm; codecs="vp9"; width=3840; height=2160; framerate=30' key_system=''? no
+[  36.865] media: can play 'video/webm; codecs="vp9"; width=2560; height=1440; framerate=30' key_system=''? no
+[  36.868] media: can play 'video/webm; codecs="vp9"; width=1920; height=1080; framerate=30' key_system=''? no
+[  36.872] media: can play 'video/webm; codecs="vp9"; width=1280; height=720; framerate=30' key_system=''? no
+[  36.876] media: can play 'video/mp4; codecs="avc1.64001e"; width=1920; height=1080; framerate=30' key_system=''? no
+[  36.881] media: can play 'video/mp4; codecs="avc1.64001e"; width=1280; height=720; framerate=30' key_system=''? no
+[  36.896] media: can play 'audio/mp4; codecs="mp4a.40.2"; channels=2' key_system=''? yes
+[  36.901] media: can play 'audio/mp4; codecs="ac-3"; channels=6; channels=6' key_system=''? no
+[  36.905] media: can play 'audio/mp4; codecs="ec-3"; channels=6; channels=6' key_system=''? no
+[  36.937] net: connect udp x.x.x.x:443 -> 0 (errno 97)
+[  36.949] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[  37.086] gl: glTexSubImage2D A8 512x26 at 0,36: data, 6750 of 13312 pixels non-zero (row length 0, align 1)
+[  38.396] gl: glTexSubImage2D A8 484x57 at 0,52: data, 3196 of 27588 pixels non-zero (row length 0, align 1)
+[  38.520] net: connect udp x.x.x.x:443 -> 0 (errno 97)
+[  38.690] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[  38.701] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[  38.716] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[  42.099] status: 557 frames (+163 in 10 s), RSS 124 MB, CPU 32.8 s, net rx 3857 kB tx 72 kB, 11 sockets open, 12 connects, 0 errors, input gap max 311 ms
+[  52.093] status: 703 frames (+146 in 10 s), RSS 124 MB, CPU 34.8 s, net rx 3857 kB tx 72 kB, 11 sockets open, 12 connects, 0 errors, input gap max 94 ms
+[  60.583] inject: grab
+[  61.022] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-832.ppm
+[  62.097] status: 862 frames (+159 in 10 s), RSS 124 MB, CPU 36.8 s, net rx 3857 kB tx 72 kB, 11 sockets open, 12 connects, 0 errors, input gap max 420 ms
+[  62.786] egl: 15.7 fps over the last 30 s
+[  72.100] status: 1007 frames (+145 in 10 s), RSS 124 MB, CPU 38.7 s, net rx 3857 kB tx 72 kB, 10 sockets open, 12 connects, 0 errors, input gap max 85 ms
+[  82.093] status: 1152 frames (+145 in 10 s), RSS 124 MB, CPU 40.7 s, net rx 3857 kB tx 72 kB, 10 sockets open, 12 connects, 0 errors, input gap max 89 ms
+[  82.690] inject: 0 commands
+[  92.094] status: 1296 frames (+144 in 10 s), RSS 124 MB, CPU 42.6 s, net rx 3857 kB tx 72 kB, 10 sockets open, 12 connects, 0 errors, input gap max 88 ms
+[  92.829] egl: 14.3 fps over the last 30 s
+[ 102.092] status: 1441 frames (+145 in 10 s), RSS 124 MB, CPU 44.5 s, net rx 3857 kB tx 72 kB, 9 sockets open, 12 connects, 0 errors, input gap max 94 ms
+[ 112.098] status: 1586 frames (+145 in 10 s), RSS 124 MB, CPU 46.5 s, net rx 3857 kB tx 72 kB, 9 sockets open, 12 connects, 0 errors, input gap max 87 ms
+[ 122.098] status: 1729 frames (+143 in 10 s), RSS 124 MB, CPU 48.4 s, net rx 3857 kB tx 72 kB, 9 sockets open, 12 connects, 0 errors, input gap max 87 ms
+[ 122.864] egl: 14.4 fps over the last 30 s
+[ 132.094] status: 1873 frames (+144 in 10 s), RSS 124 MB, CPU 50.4 s, net rx 3857 kB tx 73 kB, 9 sockets open, 12 connects, 0 errors, input gap max 87 ms
+[ 142.093] status: 2018 frames (+145 in 10 s), RSS 124 MB, CPU 52.4 s, net rx 3857 kB tx 73 kB, 9 sockets open, 12 connects, 0 errors, input gap max 87 ms
+[ 152.096] status: 2159 frames (+141 in 10 s), RSS 124 MB, CPU 54.1 s, net rx 3857 kB tx 73 kB, 9 sockets open, 12 connects, 0 errors, input gap max 88 ms
+[ 152.897] egl: 14.3 fps over the last 30 s
+[ 162.096] status: 2304 frames (+145 in 10 s), RSS 124 MB, CPU 56.2 s, net rx 3857 kB tx 73 kB, 9 sockets open, 12 connects, 0 errors, input gap max 95 ms
+[ 172.092] status: 2449 frames (+145 in 10 s), RSS 124 MB, CPU 58.0 s, net rx 3857 kB tx 73 kB, 9 sockets open, 12 connects, 0 errors, input gap max 88 ms
+[ 180.137] inject: 6 commands
+[ 180.140] inject: tap 512 601
+[ 180.439] inject: wait 8000
+[ 181.119] gl: glTexSubImage2D A8 512x57 at 0,50: data, 10634 of 29184 pixels non-zero (row length 0, align 1)
+[ 181.165] latency: input -> screen 1022 ms (frame 15 after it); frames drawn (ms): 91-149 181-230 246-291 321-367 436-473 502-538 562-593 612-642 663-692 714-744 762-792 813-843 863-893 913-942 979-1022
+[ 181.497] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[ 181.509] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[ 181.522] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[ 181.542] gl: glTexSubImage2D A8 392x22 at 52,78: data, 2778 of 8624 pixels non-zero (row length 0, align 1)
+[ 182.094] status: 2595 frames (+146 in 10 s), RSS 129 MB, CPU 61.4 s, net rx 4120 kB tx 78 kB, 9 sockets open, 12 connects, 0 errors, input gap max 161 ms
+[ 182.938] egl: 14.6 fps over the last 30 s
+[ 188.444] inject: grab
+[ 188.461] inject: link https://www.youtube.com/tv?v=dQw4w9WgXcQ
+[ 188.749] inject: wait 30000
+[ 189.107] net: resolve rr1---sn-REDACTED.googlevideo.com -> 1 address(es) in 43 ms
+[ 189.119] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 189.135] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 189.282] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-2688.ppm
+[ 192.097] status: 2745 frames (+150 in 10 s), RSS 130 MB, CPU 65.9 s, net rx 4181 kB tx 150 kB, 11 sockets open, 14 connects, 0 errors, input gap max 616 ms
+[ 202.095] status: 2893 frames (+148 in 10 s), RSS 130 MB, CPU 67.8 s, net rx 4181 kB tx 150 kB, 11 sockets open, 14 connects, 0 errors, input gap max 91 ms
+[ 212.099] status: 3039 frames (+146 in 10 s), RSS 130 MB, CPU 69.6 s, net rx 4181 kB tx 150 kB, 11 sockets open, 14 connects, 0 errors, input gap max 102 ms
+[ 212.947] egl: 14.8 fps over the last 30 s
+[ 218.755] inject: grab
+[ 219.015] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-3136.ppm
+[ 222.092] status: 3198 frames (+159 in 10 s), RSS 130 MB, CPU 71.5 s, net rx 4181 kB tx 150 kB, 10 sockets open, 14 connects, 0 errors, input gap max 266 ms
+[ 231.838] inject: 6 commands
+[ 231.839] inject: key DOWN
+[ 232.015] gl: glTexSubImage2D A8 368x16 at 92,77: data, 2759 of 5888 pixels non-zero (row length 0, align 1)
+[ 232.092] latency: input -> screen 249 ms (frame 2 after it); frames drawn (ms): 98-144 177-249
+[ 232.094] status: 3342 frames (+144 in 10 s), RSS 130 MB, CPU 73.6 s, net rx 4270 kB tx 150 kB, 10 sockets open, 14 connects, 0 errors, input gap max 120 ms
+[ 232.143] inject: wait 1500
+[ 232.209] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[ 232.222] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[ 232.234] gl: glTexImage2D A8 1280x720 at 0,0: data, 921600 of 921600 pixels non-zero (row length 0, align 1)
+[ 233.645] inject: grab
+[ 233.652] inject: key RETURN
+[ 233.950] inject: wait 8000
+[ 234.233] net: connect udp x.x.x.x:443 -> 0 (errno 97)
+[ 234.535] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-3384.ppm
+[ 234.573] latency: input -> screen 915 ms (frame 7 after it); frames drawn (ms): 161-212 243-286 315-360 381-420 448-482 498-884 897-915
+[ 236.614] media: can play 'video/mp4; codecs="av01.0.12M.08"; width=3840; height=2160; framerate=25' key_system=''? no
+[ 236.617] media: can play 'video/mp4; codecs="av01.0.12M.08"; width=2560; height=1440; framerate=25' key_system=''? no
+[ 236.620] media: can play 'video/mp4; codecs="av01.0.08M.08"; width=1920; height=1080; framerate=25' key_system=''? no
+[ 236.626] media: can play 'video/mp4; codecs="av01.0.05M.08"; width=1280; height=720; framerate=25' key_system=''? no
+[ 236.629] media: can play 'video/mp4; codecs="av01.0.04M.08"; width=854; height=480; framerate=25' key_system=''? no
+[ 236.633] media: can play 'video/mp4; codecs="av01.0.01M.08"; width=640; height=360; framerate=25' key_system=''? no
+[ 236.637] media: can play 'video/mp4; codecs="av01.0.00M.08"; width=426; height=240; framerate=25' key_system=''? no
+[ 236.640] media: can play 'video/mp4; codecs="av01.0.00M.08"; width=256; height=144; framerate=25' key_system=''? no
+[ 236.643] media: can play 'video/webm; codecs="vp9"; width=3840; height=2160; framerate=25' key_system=''? no
+[ 236.646] media: can play 'video/webm; codecs="vp9"; width=2560; height=1440; framerate=25' key_system=''? no
+[ 236.650] media: can play 'video/webm; codecs="vp9"; width=1920; height=1080; framerate=25' key_system=''? no
+[ 236.654] media: can play 'video/webm; codecs="vp9"; width=1280; height=720; framerate=25' key_system=''? no
+[ 236.662] media: can play 'video/webm; codecs="vp9"; width=854; height=480; framerate=25' key_system=''? no
+[ 236.665] media: can play 'video/webm; codecs="vp9"; width=640; height=360; framerate=25' key_system=''? no
+[ 236.669] media: can play 'video/webm; codecs="vp9"; width=426; height=240; framerate=25' key_system=''? no
+[ 236.672] media: can play 'video/webm; codecs="vp9"; width=256; height=144; framerate=25' key_system=''? no
+[ 236.676] media: can play 'video/mp4; codecs="avc1.640028"; width=1920; height=1080; framerate=25' key_system=''? no
+[ 236.679] media: can play 'video/mp4; codecs="avc1.4D401F"; width=1280; height=720; framerate=25' key_system=''? no
+[ 236.683] media: can play 'video/mp4; codecs="avc1.4D401E"; width=854; height=480; framerate=25' key_system=''? yes
+[ 237.138] net: resolve rr1---sn-REDACTED.googlevideo.com -> 1 address(es) in 27 ms
+[ 237.141] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 237.703] media: can play 'video/mp4; codecs="av01.0.08M.08"; width=1920; height=1080; framerate=30' key_system=''? no
+[ 237.706] media: can play 'video/mp4; codecs="av01.0.05M.08"; width=1280; height=720; framerate=30' key_system=''? no
+[ 237.708] media: can play 'video/mp4; codecs="av01.0.04M.08"; width=1080; height=608; framerate=30' key_system=''? no
+[ 237.711] media: can play 'video/mp4; codecs="av01.0.01M.08"; width=640; height=360; framerate=30' key_system=''? no
+[ 237.714] media: can play 'video/mp4; codecs="av01.0.00M.08"; width=426; height=240; framerate=30' key_system=''? no
+[ 237.717] media: can play 'video/webm; codecs="vp9"; width=1080; height=608; framerate=30' key_system=''? no
+[ 237.721] media: can play 'video/webm; codecs="vp9"; width=854; height=480; framerate=30' key_system=''? no
+[ 237.724] media: can play 'video/webm; codecs="vp9"; width=426; height=240; framerate=30' key_system=''? no
+[ 237.729] media: can play 'video/webm; codecs="vp9"; width=256; height=144; framerate=30' key_system=''? no
+[ 237.731] media: can play 'video/mp4; codecs="avc1.640028"; width=1920; height=1080; framerate=30' key_system=''? no
+[ 237.735] media: can play 'video/mp4; codecs="avc1.64001F"; width=1280; height=720; framerate=30' key_system=''? no
+[ 237.738] media: can play 'video/mp4; codecs="avc1.4D401F"; width=854; height=480; framerate=30' key_system=''? yes
+[ 237.870] net: resolve rr4---sn-REDACTED.googlevideo.com -> 1 address(es) in 25 ms
+[ 237.875] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 238.085] media: can play 'video/mp4; codecs="avc1.4D401E"' key_system=''? yes
+[ 238.742] net: resolve tpc.googlesyndication.com -> 1 address(es) in 14 ms
+[ 238.746] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 239.083] player: create video=1 (video/mp4; codecs="avc1.4D401E" 640x360) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+Home directory /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad not ours.
+Home directory /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad not ours.
+[ 239.288] audio: open 48000 Hz stereo, 1024-frame buffer, latency estimate 61 ms
+[ 239.317] player: seek to 0.000 s (ticket 1)
+[ 239.414] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 239.479] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 239.615] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 239.665] player: playback rate 1.0
+[ 240.496] net: resolve pagead2.googlesyndication.com -> 1 address(es) in 39 ms
+[ 240.500] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 240.516] net: resolve ade.googlesyndication.com -> 1 address(es) in 59 ms
+[ 240.522] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 240.526] net: resolve ad.doubleclick.net -> 1 address(es) in 69 ms
+[ 240.551] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 241.165] gl: glTexSubImage2D A8 492x20 at 16,81: data, 4342 of 9840 pixels non-zero (row length 0, align 1)
+[ 241.318] gl: glTexSubImage2D A8 8x9 at 348,87: data, 52 of 72 pixels non-zero (row length 0, align 1)
+[ 241.884] gl: glTexSubImage2D A8 8x9 at 8,89: data, 51 of 72 pixels non-zero (row length 0, align 1)
+[ 241.957] inject: grab
+[ 242.100] status: 3568 frames (+226 in 10 s), RSS 150 MB, CPU 84.4 s, net rx 5874 kB tx 206 kB, 12 sockets open, 22 connects, 0 errors, input gap max 402 ms
+[ 242.199] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 242.379] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-3568.ppm
+[ 242.947] gl: glTexSubImage2D A8 12x9 at 40,89: data, 55 of 108 pixels non-zero (row length 0, align 1)
+[ 242.960] egl: 17.6 fps over the last 30 s
+[ 243.846] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 243.915] gl: glTexSubImage2D A8 4x9 at 508,78: data, 23 of 36 pixels non-zero (row length 0, align 1)
+[ 244.849] gl: glTexSubImage2D A8 8x9 at 60,89: data, 54 of 72 pixels non-zero (row length 0, align 1)
+[ 245.886] gl: glTexSubImage2D A8 8x9 at 400,89: data, 50 of 72 pixels non-zero (row length 0, align 1)
+[ 246.873] gl: glTexSubImage2D A8 8x9 at 232,89: data, 59 of 72 pixels non-zero (row length 0, align 1)
+[ 247.510] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 247.740] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 247.918] gl: glTexSubImage2D A8 8x9 at 0,89: data, 37 of 72 pixels non-zero (row length 0, align 1)
+[ 248.937] gl: glTexSubImage2D A8 12x9 at 64,89: data, 77 of 108 pixels non-zero (row length 0, align 1)
+[ 249.924] gl: glTexSubImage2D A8 8x9 at 408,89: data, 49 of 72 pixels non-zero (row length 0, align 1)
+[ 250.937] gl: glTexSubImage2D A8 12x9 at 448,90: data, 55 of 108 pixels non-zero (row length 0, align 1)
+[ 251.133] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 251.874] gl: glTexSubImage2D A8 8x9 at 356,90: data, 52 of 72 pixels non-zero (row length 0, align 1)
+[ 252.091] status: 3782 frames (+214 in 10 s), RSS 151 MB, CPU 96.8 s, net rx 5875 kB tx 212 kB, 10 sockets open, 27 connects, 0 errors, input gap max 426 ms
+[ 252.974] gl: glTexSubImage2D A8 12x9 at 456,90: data, 53 of 108 pixels non-zero (row length 0, align 1)
+[ 253.988] gl: glTexSubImage2D A8 8x9 at 380,87: data, 44 of 72 pixels non-zero (row length 0, align 1)
+[ 254.741] player: end of stream
+[ 254.750] player: playback rate 0.0
+[ 254.956] player: destroyed (445 frames decoded, 133 dropped, 1 audio underruns)
+[ 255.035] inject: 24 commands
+[ 255.042] inject: link https://www.youtube.com/tv?v=dQw4w9WgXcQ
+[ 255.293] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 255.336] inject: wait 30000
+[ 262.100] status: 3981 frames (+199 in 10 s), RSS 145 MB, CPU 102.9 s, net rx 6410 kB tx 240 kB, 8 sockets open, 28 connects, 0 errors, input gap max 93 ms
+[ 272.094] status: 4123 frames (+142 in 10 s), RSS 142 MB, CPU 105.2 s, net rx 6410 kB tx 240 kB, 6 sockets open, 28 connects, 0 errors, input gap max 88 ms
+[ 273.024] egl: 18.5 fps over the last 30 s
+[ 282.099] status: 4263 frames (+140 in 10 s), RSS 142 MB, CPU 107.1 s, net rx 6410 kB tx 303 kB, 6 sockets open, 28 connects, 0 errors, input gap max 87 ms
+[ 285.338] inject: grab
+[ 285.347] inject: link https://www.youtube.com/tv?v=kJQP7kiw5Fk
+[ 285.641] inject: wait 30000
+[ 285.803] net: connect udp x.x.x.x:443 -> 0 (errno 97)
+[ 285.883] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-4312.ppm
+[ 292.097] status: 4420 frames (+157 in 10 s), RSS 143 MB, CPU 110.0 s, net rx 6475 kB tx 320 kB, 6 sockets open, 29 connects, 0 errors, input gap max 467 ms
+[ 302.094] status: 4560 frames (+140 in 10 s), RSS 142 MB, CPU 111.6 s, net rx 6475 kB tx 320 kB, 6 sockets open, 29 connects, 0 errors, input gap max 105 ms
+[ 303.089] egl: 14.6 fps over the last 30 s
+[ 312.097] status: 4701 frames (+141 in 10 s), RSS 142 MB, CPU 113.3 s, net rx 6475 kB tx 320 kB, 6 sockets open, 29 connects, 0 errors, input gap max 91 ms
+[ 315.644] inject: grab
+[ 315.648] inject: link https://www.youtube.com/tv?v=jNQXAC9IVRw
+[ 315.947] inject: wait 30000
+[ 316.182] net: resolve rr1---sn-REDACTED.googlevideo.com -> 1 address(es) in 11 ms
+[ 316.202] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 316.376] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-4760.ppm
+[ 322.095] status: 4858 frames (+157 in 10 s), RSS 145 MB, CPU 116.5 s, net rx 6540 kB tx 340 kB, 5 sockets open, 30 connects, 0 errors, input gap max 454 ms
+[ 332.091] status: 4997 frames (+139 in 10 s), RSS 142 MB, CPU 118.1 s, net rx 6540 kB tx 340 kB, 5 sockets open, 30 connects, 0 errors, input gap max 88 ms
+[ 333.140] egl: 14.5 fps over the last 30 s
+[ 342.099] status: 5140 frames (+143 in 10 s), RSS 142 MB, CPU 119.8 s, net rx 6540 kB tx 340 kB, 5 sockets open, 30 connects, 0 errors, input gap max 92 ms
+[ 345.948] inject: grab
+[ 345.958] inject: link https://www.youtube.com/tv?v=9bZkp7q19f0
+[ 346.240] net: connect udp x.x.x.x:443 -> 0 (errno 97)
+[ 346.250] inject: wait 30000
+[ 346.633] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-5200.ppm
+[ 352.098] status: 5291 frames (+151 in 10 s), RSS 143 MB, CPU 122.7 s, net rx 6652 kB tx 415 kB, 5 sockets open, 31 connects, 0 errors, input gap max 458 ms
+[ 362.091] status: 5434 frames (+143 in 10 s), RSS 143 MB, CPU 124.3 s, net rx 6652 kB tx 415 kB, 5 sockets open, 31 connects, 0 errors, input gap max 92 ms
+[ 363.140] egl: 14.5 fps over the last 30 s
+[ 372.097] status: 5575 frames (+141 in 10 s), RSS 143 MB, CPU 125.9 s, net rx 6652 kB tx 415 kB, 5 sockets open, 31 connects, 0 errors, input gap max 88 ms
+[ 376.258] inject: grab
+[ 376.263] inject: link https://www.youtube.com/tv?v=aqz-KE-bpKQ
+[ 376.565] inject: wait 30000
+[ 376.671] net: resolve rr1---sn-REDACTED.googlevideo.com -> 1 address(es) in 38 ms
+[ 376.680] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 377.042] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-5640.ppm
+[ 377.729] gl: glTexImage2D A8 640x480 at 0,0: data, 232832 of 307200 pixels non-zero (row length 0, align 1)
+[ 377.735] gl: glTexImage2D A8 320x240 at 0,0: data, 76797 of 76800 pixels non-zero (row length 0, align 1)
+[ 377.739] gl: glTexImage2D A8 320x240 at 0,0: data, 76800 of 76800 pixels non-zero (row length 0, align 1)
+[ 382.099] status: 5725 frames (+150 in 10 s), RSS 144 MB, CPU 128.8 s, net rx 6724 kB tx 433 kB, 5 sockets open, 32 connects, 0 errors, input gap max 599 ms
+[ 392.091] status: 5862 frames (+137 in 10 s), RSS 144 MB, CPU 130.5 s, net rx 6724 kB tx 433 kB, 5 sockets open, 32 connects, 0 errors, input gap max 89 ms
+[ 393.175] egl: 14.3 fps over the last 30 s
+[ 402.094] status: 6004 frames (+142 in 10 s), RSS 144 MB, CPU 132.1 s, net rx 6724 kB tx 433 kB, 5 sockets open, 32 connects, 0 errors, input gap max 88 ms
+[ 406.565] inject: grab
+[ 406.572] inject: link https://www.youtube.com/tv?v=JGwWNGJdvx8
+[ 406.865] inject: wait 30000
+[ 407.242] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-6072.ppm
+[ 407.259] net: connect udp x.x.x.x:443 -> 0 (errno 97)
+[ 412.091] status: 6158 frames (+154 in 10 s), RSS 144 MB, CPU 135.8 s, net rx 6815 kB tx 451 kB, 5 sockets open, 33 connects, 0 errors, input gap max 581 ms
+[ 422.094] status: 6297 frames (+139 in 10 s), RSS 144 MB, CPU 137.3 s, net rx 6815 kB tx 451 kB, 5 sockets open, 33 connects, 0 errors, input gap max 87 ms
+[ 423.176] egl: 14.5 fps over the last 30 s
+[ 432.093] status: 6441 frames (+144 in 10 s), RSS 144 MB, CPU 138.9 s, net rx 6815 kB tx 451 kB, 5 sockets open, 33 connects, 0 errors, input gap max 87 ms
+[ 436.866] inject: grab
+[ 436.886] inject: link https://www.youtube.com/tv?v=TcMBFSGVi1c
+[ 437.173] inject: wait 30000
+[ 437.362] net: resolve rr1---sn-REDACTED.googlevideo.com -> 1 address(es) in 32 ms
+[ 437.407] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 437.689] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-6512.ppm
+[ 442.092] status: 6590 frames (+149 in 10 s), RSS 144 MB, CPU 141.5 s, net rx 6883 kB tx 516 kB, 5 sockets open, 34 connects, 0 errors, input gap max 775 ms
+[ 452.099] status: 6735 frames (+145 in 10 s), RSS 144 MB, CPU 143.2 s, net rx 6883 kB tx 516 kB, 5 sockets open, 34 connects, 0 errors, input gap max 88 ms
+[ 453.211] egl: 14.6 fps over the last 30 s
+[ 462.094] status: 6875 frames (+140 in 10 s), RSS 144 MB, CPU 144.7 s, net rx 6883 kB tx 516 kB, 5 sockets open, 34 connects, 0 errors, input gap max 87 ms
+[ 467.173] inject: grab
+[ 467.178] inject: link https://www.youtube.com/tv?v=hT_nvWreIhg
+[ 467.477] inject: wait 30000
+[ 467.531] net: connect udp x.x.x.x:443 -> 0 (errno 97)
+[ 467.700] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-6952.ppm
+[ 472.096] status: 7036 frames (+161 in 10 s), RSS 145 MB, CPU 147.4 s, net rx 6928 kB tx 535 kB, 5 sockets open, 35 connects, 0 errors, input gap max 409 ms
+[ 482.095] status: 7177 frames (+141 in 10 s), RSS 144 MB, CPU 149.1 s, net rx 6929 kB tx 535 kB, 4 sockets open, 35 connects, 0 errors, input gap max 94 ms
+[ 483.282] egl: 14.7 fps over the last 30 s
+[ 492.093] status: 7319 frames (+142 in 10 s), RSS 144 MB, CPU 150.7 s, net rx 6929 kB tx 535 kB, 3 sockets open, 35 connects, 0 errors, input gap max 90 ms
+[ 497.478] inject: grab
+[ 497.869] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-7400.ppm
+[ 502.096] status: 7479 frames (+160 in 10 s), RSS 144 MB, CPU 152.4 s, net rx 6929 kB tx 535 kB, 2 sockets open, 35 connects, 0 errors, input gap max 322 ms
+[ 512.096] status: 7622 frames (+143 in 10 s), RSS 144 MB, CPU 153.9 s, net rx 6929 kB tx 535 kB, 2 sockets open, 35 connects, 0 errors, input gap max 95 ms
+[ 513.324] egl: 14.9 fps over the last 30 s
+[ 521.577] inject: 7 commands
+[ 521.579] inject: link https://www.youtube.com/tv?v=dQw4w9WgXcQ
+[ 521.828] net: resolve rr1---sn-REDACTED.googlevideo.com -> 1 address(es) in 11 ms
+[ 521.832] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 521.876] inject: wait 7000
+[ 522.098] status: 7773 frames (+151 in 10 s), RSS 144 MB, CPU 156.2 s, net rx 6934 kB tx 547 kB, 3 sockets open, 36 connects, 0 errors, input gap max 103 ms
+[ 528.880] inject: key DOWN
+[ 529.065] latency: input -> screen 182 ms (frame 2 after it); frames drawn (ms): 72-112 144-182
+[ 529.181] inject: wait 1500
+[ 530.682] inject: key RETURN
+[ 530.989] inject: wait 30000
+[ 531.148] latency: input -> screen 464 ms (frame 6 after it); frames drawn (ms): 106-140 171-214 237-277 303-339 370-414 437-464
+[ 532.092] status: 7968 frames (+195 in 10 s), RSS 145 MB, CPU 159.8 s, net rx 7162 kB tx 565 kB, 3 sockets open, 36 connects, 0 errors, input gap max 87 ms
+[ 532.761] media: can play 'video/mp4; codecs="av01.0.04M.08"; width=1080; height=608; framerate=25' key_system=''? no
+[ 532.767] media: can play 'video/webm; codecs="vp9"; width=1080; height=608; framerate=25' key_system=''? no
+[ 532.880] net: resolve rr2---sn-REDACTED.googlevideo.com -> 1 address(es) in 26 ms
+[ 532.883] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 533.189] file: open(flags=0x62) /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/cache/uncompiled_js/bdd7cbf322a90e64_0 failed: File exists (17)
+[ 533.201] net: resolve tpc.googlesyndication.com -> 1 address(es) in 12 ms
+[ 533.213] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 533.518] player: create video=1 (video/mp4; codecs="avc1.4D401E" 854x480) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[ 533.546] player: seek to 0.000 s (ticket 1)
+[ 533.760] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 534.062] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 534.067] player: playback rate 1.0
+[ 534.343] net: resolve pagead2.googlesyndication.com -> 1 address(es) in 10 ms
+[ 534.343] net: resolve ad.doubleclick.net -> 1 address(es) in 12 ms
+[ 534.354] net: resolve ade.googlesyndication.com -> 1 address(es) in 18 ms
+[ 534.364] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 534.374] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 534.384] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 534.904] net: resolve lh5.googleusercontent.com -> 1 address(es) in 23 ms
+[ 534.909] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 536.475] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 538.241] media: can play 'video/mp4; codecs="av01.0.12M.08"; width=2560; height=1440; framerate=24' key_system=''? no
+[ 538.246] media: can play 'video/mp4; codecs="av01.0.08M.08"; width=1920; height=1080; framerate=24' key_system=''? no
+[ 538.250] media: can play 'video/mp4; codecs="av01.0.05M.08"; width=1280; height=720; framerate=24' key_system=''? no
+[ 538.255] media: can play 'video/mp4; codecs="av01.0.04M.08"; width=1080; height=608; framerate=24' key_system=''? no
+[ 538.263] media: can play 'video/mp4; codecs="av01.0.01M.08"; width=640; height=360; framerate=24' key_system=''? no
+[ 538.270] media: can play 'video/mp4; codecs="av01.0.00M.08"; width=426; height=240; framerate=24' key_system=''? no
+[ 538.279] media: can play 'video/webm; codecs="vp9"; width=2560; height=1440; framerate=24' key_system=''? no
+[ 538.285] media: can play 'video/webm; codecs="vp9"; width=1920; height=1080; framerate=24' key_system=''? no
+[ 538.288] media: can play 'video/webm; codecs="vp9"; width=1280; height=720; framerate=24' key_system=''? no
+[ 538.291] media: can play 'video/webm; codecs="vp9"; width=1080; height=608; framerate=24' key_system=''? no
+[ 538.294] media: can play 'video/webm; codecs="vp9"; width=854; height=480; framerate=24' key_system=''? no
+[ 538.300] media: can play 'video/webm; codecs="vp9"; width=640; height=360; framerate=24' key_system=''? no
+[ 538.304] media: can play 'video/webm; codecs="vp9"; width=426; height=240; framerate=24' key_system=''? no
+[ 538.307] media: can play 'video/webm; codecs="vp9"; width=256; height=144; framerate=24' key_system=''? no
+[ 538.326] media: can play 'video/mp4; codecs="avc1.640028"; width=1920; height=1080; framerate=24' key_system=''? no
+[ 538.329] media: can play 'video/mp4; codecs="avc1.4D401F"; width=1280; height=720; framerate=24' key_system=''? no
+[ 538.332] media: can play 'video/mp4; codecs="avc1.4D401E"; width=854; height=480; framerate=24' key_system=''? yes
+[ 538.481] net: resolve rr3---sn-REDACTED.googlevideo.com -> 1 address(es) in 27 ms
+[ 538.485] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 540.169] net: connect udp x.x.x.x:443 -> 0 (errno 97)
+[ 540.200] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 542.094] status: 8154 frames (+186 in 10 s), RSS 156 MB, CPU 174.4 s, net rx 10456 kB tx 666 kB, 7 sockets open, 46 connects, 0 errors, input gap max 397 ms
+[ 543.346] egl: 18.0 fps over the last 30 s
+[ 544.276] net: resolve www.google.com -> 1 address(es) in 103 ms
+[ 544.279] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 544.559] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 544.565] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 549.664] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 552.092] status: 8360 frames (+206 in 10 s), RSS 157 MB, CPU 188.1 s, net rx 10458 kB tx 674 kB, 8 sockets open, 50 connects, 0 errors, input gap max 80 ms
+[ 554.302] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 554.660] player: end of stream
+[ 554.666] player: playback rate 0.0
+[ 554.871] player: destroyed (511 frames decoded, 117 dropped, 2 audio underruns)
+[ 555.016] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 555.045] file: open(flags=0x62) /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/cache/uncompiled_js/bdd7cbf322a90e64_0 failed: File exists (17)
+[ 555.059] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 555.599] player: create video=1 (video/mp4; codecs="avc1.4D401E" 854x480) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[ 555.617] player: seek to 0.000 s (ticket 1)
+[ 555.761] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 555.911] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 555.936] player: playback rate 1.0
+[ 557.365] net: resolve lh3.googleusercontent.com -> 1 address(es) in 23 ms
+[ 557.376] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 560.991] inject: grab
+[ 561.689] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-8544.ppm
+[ 562.099] status: 8553 frames (+193 in 10 s), RSS 164 MB, CPU 201.8 s, net rx 13933 kB tx 712 kB, 8 sockets open, 54 connects, 0 errors, input gap max 541 ms
+[ 571.039] inject: 2 commands
+[ 571.042] inject: wait 25000
+[ 572.094] status: 8770 frames (+217 in 10 s), RSS 166 MB, CPU 216.3 s, net rx 13934 kB tx 719 kB, 7 sockets open, 54 connects, 0 errors, input gap max 72 ms
+[ 573.385] egl: 20.6 fps over the last 30 s
+[ 582.098] status: 8995 frames (+225 in 10 s), RSS 167 MB, CPU 230.3 s, net rx 13934 kB tx 720 kB, 7 sockets open, 54 connects, 0 errors, input gap max 79 ms
+[ 586.026] player: end of stream
+[ 586.038] player: playback rate 0.0
+[ 586.259] player: destroyed (711 frames decoded, 126 dropped, 5 audio underruns)
+[ 586.406] net: resolve rr1---sn-REDACTED.googlevideo.com -> 1 address(es) in 14 ms
+[ 586.411] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 586.936] player: create video=1 (video/mp4; codecs="avc1.4D401E" 854x480) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[ 586.954] player: seek to 0.000 s (ticket 1)
+[ 587.195] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 587.303] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 587.332] player: playback rate 1.0
+[ 587.684] net: resolve googleads.g.doubleclick.net -> 1 address(es) in 14 ms
+[ 587.690] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 587.701] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 592.094] status: 9217 frames (+222 in 10 s), RSS 165 MB, CPU 242.4 s, net rx 15718 kB tx 757 kB, 8 sockets open, 57 connects, 0 errors, input gap max 268 ms
+[ 596.045] inject: grab
+[ 596.454] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-9320.ppm
+[ 602.094] status: 9470 frames (+253 in 10 s), RSS 163 MB, CPU 254.1 s, net rx 17391 kB tx 775 kB, 7 sockets open, 57 connects, 0 errors, input gap max 260 ms
+[ 603.413] egl: 23.5 fps over the last 30 s
+[ 609.113] inject: 49 commands
+[ 609.115] inject: link https://www.youtube.com/tv?v=kJQP7kiw5Fk
+[ 609.371] player: destroyed (550 frames decoded, 74 dropped, 5 audio underruns)
+[ 609.410] inject: wait 7000
+[ 609.843] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 612.098] status: 9729 frames (+259 in 10 s), RSS 157 MB, CPU 264.3 s, net rx 19020 kB tx 883 kB, 8 sockets open, 58 connects, 0 errors, input gap max 84 ms
+[ 616.412] inject: key DOWN
+[ 616.655] latency: input -> screen 239 ms (frame 2 after it); frames drawn (ms): 118-167 202-239
+[ 616.715] inject: wait 1500
+[ 618.221] inject: key RETURN
+[ 618.528] inject: wait 55000
+[ 618.733] latency: input -> screen 509 ms (frame 8 after it); frames drawn (ms): 84-117 134-168 184-217 235-272 301-334 351-386 419-459 485-509
+[ 618.847] media: can play 'video/mp4; codecs="av01.0.04M.08"; width=854; height=480; framerate=24' key_system=''? no
+[ 618.851] media: can play 'video/mp4; codecs="av01.0.00M.08"; width=256; height=144; framerate=24' key_system=''? no
+[ 618.948] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 619.545] player: create video=1 (video/mp4; codecs="avc1.4D401E" 854x480) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[ 619.563] player: seek to 0.000 s (ticket 1)
+[ 619.704] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 619.877] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 619.966] player: playback rate 1.0
+[ 620.371] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 620.495] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 622.092] status: 9915 frames (+186 in 10 s), RSS 161 MB, CPU 271.1 s, net rx 20139 kB tx 915 kB, 8 sockets open, 61 connects, 0 errors, input gap max 369 ms
+[ 632.093] status: 10139 frames (+224 in 10 s), RSS 163 MB, CPU 285.6 s, net rx 22340 kB tx 940 kB, 8 sockets open, 61 connects, 0 errors, input gap max 82 ms
+[ 633.453] egl: 22.1 fps over the last 30 s
+[ 641.030] net: connect udp x.x.x.x:443 -> 0 (errno 97)
+[ 642.098] status: 10361 frames (+222 in 10 s), RSS 169 MB, CPU 300.8 s, net rx 26184 kB tx 972 kB, 8 sockets open, 62 connects, 0 errors, input gap max 84 ms
+[ 652.098] status: 10607 frames (+246 in 10 s), RSS 170 MB, CPU 313.1 s, net rx 27998 kB tx 991 kB, 7 sockets open, 62 connects, 0 errors, input gap max 67 ms
+[ 662.096] status: 10850 frames (+243 in 10 s), RSS 174 MB, CPU 325.5 s, net rx 31178 kB tx 1013 kB, 7 sockets open, 62 connects, 0 errors, input gap max 78 ms
+[ 663.475] egl: 23.8 fps over the last 30 s
+[ 672.095] status: 11093 frames (+243 in 10 s), RSS 176 MB, CPU 337.1 s, net rx 33972 kB tx 1031 kB, 7 sockets open, 62 connects, 0 errors, input gap max 76 ms
+[ 673.529] inject: grab
+[ 673.534] inject: link https://www.youtube.com/tv?v=jNQXAC9IVRw
+[ 673.677] player: destroyed (1273 frames decoded, 176 dropped, 27 audio underruns)
+[ 673.834] inject: wait 7000
+[ 674.087] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-11136.ppm
+[ 674.168] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 680.840] inject: key DOWN
+[ 681.143] inject: wait 1500
+[ 681.194] latency: input -> screen 352 ms (frame 4 after it); frames drawn (ms): 107-153 173-216 238-280 312-352
+[ 682.099] status: 11279 frames (+186 in 10 s), RSS 160 MB, CPU 342.3 s, net rx 34040 kB tx 1113 kB, 8 sockets open, 63 connects, 0 errors, input gap max 347 ms
+[ 682.648] inject: key RETURN
+[ 682.950] inject: wait 55000
+[ 683.196] latency: input -> screen 546 ms (frame 8 after it); frames drawn (ms): 81-117 131-170 197-233 252-299 314-358 381-418 450-491 519-546
+[ 683.360] media: can play 'video/mp4; codecs="av01.0.00M.08.0.110.05.01.06.0"; width=320; height=240; framerate=15' key_system=''? no
+[ 683.363] media: can play 'video/webm; codecs="vp9"; width=320; height=240; framerate=15' key_system=''? no
+[ 683.365] media: can play 'video/webm; codecs="vp9"; width=192; height=144; framerate=15' key_system=''? no
+[ 683.368] media: can play 'video/mp4; codecs="avc1.4D400C"; width=320; height=240; framerate=15' key_system=''? yes
+[ 683.444] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 683.496] media: can play 'video/mp4; codecs="avc1.4D400C"' key_system=''? yes
+[ 683.812] player: create video=1 (video/mp4; codecs="avc1.4D400C" 320x240) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[ 683.822] player: seek to 0.000 s (ticket 1)
+[ 683.939] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 684.000] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 684.054] player: playback rate 1.0
+[ 684.412] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 684.435] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 692.095] status: 11555 frames (+276 in 10 s), RSS 162 MB, CPU 350.7 s, net rx 34664 kB tx 1147 kB, 9 sockets open, 66 connects, 0 errors, input gap max 87 ms
+[ 693.482] egl: 23.6 fps over the last 30 s
+[ 702.099] status: 11842 frames (+287 in 10 s), RSS 162 MB, CPU 356.8 s, net rx 34664 kB tx 1149 kB, 8 sockets open, 66 connects, 0 errors, input gap max 55 ms
+[ 703.083] player: end of stream
+[ 703.086] player: playback rate 0.0
+[ 703.848] player: destroyed (284 frames decoded, 0 dropped, 27 audio underruns)
+[ 712.099] status: 12012 frames (+170 in 10 s), RSS 163 MB, CPU 359.5 s, net rx 34696 kB tx 1159 kB, 8 sockets open, 66 connects, 0 errors, input gap max 88 ms
+[ 722.099] status: 12152 frames (+140 in 10 s), RSS 163 MB, CPU 361.1 s, net rx 34696 kB tx 1160 kB, 6 sockets open, 66 connects, 0 errors, input gap max 90 ms
+[ 723.512] egl: 19.3 fps over the last 30 s
+[ 732.094] status: 12294 frames (+142 in 10 s), RSS 163 MB, CPU 362.8 s, net rx 34697 kB tx 1160 kB, 6 sockets open, 66 connects, 0 errors, input gap max 100 ms
+[ 737.958] inject: grab
+[ 737.962] inject: link https://www.youtube.com/tv?v=9bZkp7q19f0
+[ 738.262] inject: wait 7000
+[ 738.464] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 738.924] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-12384.ppm
+[ 742.099] status: 12442 frames (+148 in 10 s), RSS 163 MB, CPU 365.9 s, net rx 34807 kB tx 1226 kB, 7 sockets open, 67 connects, 0 errors, input gap max 699 ms
+[ 745.266] inject: key DOWN
+[ 745.456] latency: input -> screen 187 ms (frame 2 after it); frames drawn (ms): 70-114 136-187
+[ 745.570] inject: wait 1500
+[ 747.076] inject: key RETURN
+[ 747.382] inject: wait 55000
+[ 747.544] latency: input -> screen 462 ms (frame 7 after it); frames drawn (ms): 88-121 138-174 204-238 256-289 305-343 374-411 438-462
+[ 748.286] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 749.051] media: can play 'video/mp4; codecs="av01.0.04M.08"; width=854; height=480; framerate=30' key_system=''? no
+[ 749.056] media: can play 'video/mp4; codecs="av01.0.00M.08"; width=256; height=144; framerate=30' key_system=''? no
+[ 749.063] media: can play 'video/mp4; codecs="avc1.4D401F"; width=1280; height=720; framerate=30' key_system=''? no
+[ 749.168] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 749.223] media: can play 'video/mp4; codecs="avc1.4D401F"' key_system=''? yes
+[ 749.423] file: open(flags=0x62) /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/cache/uncompiled_js/bdd7cbf322a90e64_0 failed: File exists (17)
+[ 749.457] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 749.723] player: create video=1 (video/mp4; codecs="avc1.4D401F" 854x480) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[ 749.730] player: seek to 0.000 s (ticket 1)
+[ 749.865] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 750.154] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 750.174] player: playback rate 1.0
+[ 752.097] status: 12633 frames (+191 in 10 s), RSS 168 MB, CPU 373.9 s, net rx 36778 kB tx 1299 kB, 9 sockets open, 70 connects, 0 errors, input gap max 378 ms
+[ 753.521] egl: 16.2 fps over the last 30 s
+[ 754.304] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 762.095] status: 12837 frames (+204 in 10 s), RSS 166 MB, CPU 388.6 s, net rx 39538 kB tx 1378 kB, 10 sockets open, 71 connects, 0 errors, input gap max 86 ms
+[ 772.091] status: 13065 frames (+228 in 10 s), RSS 167 MB, CPU 400.6 s, net rx 40614 kB tx 1451 kB, 10 sockets open, 71 connects, 0 errors, input gap max 74 ms
+[ 782.097] status: 13294 frames (+229 in 10 s), RSS 170 MB, CPU 413.1 s, net rx 42237 kB tx 1526 kB, 8 sockets open, 71 connects, 0 errors, input gap max 75 ms
+[ 783.566] egl: 22.1 fps over the last 30 s
+[ 792.093] status: 13520 frames (+226 in 10 s), RSS 172 MB, CPU 425.5 s, net rx 44290 kB tx 1599 kB, 7 sockets open, 71 connects, 0 errors, input gap max 79 ms
+[ 802.095] status: 13757 frames (+237 in 10 s), RSS 173 MB, CPU 437.1 s, net rx 44846 kB tx 1611 kB, 6 sockets open, 71 connects, 0 errors, input gap max 83 ms
+[ 802.383] inject: grab
+[ 802.388] inject: link https://www.youtube.com/tv?v=aqz-KE-bpKQ
+[ 802.685] inject: wait 7000
+[ 802.765] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-13768.ppm
+[ 802.791] player: destroyed (1567 frames decoded, 466 dropped, 27 audio underruns)
+[ 803.414] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 809.687] inject: key DOWN
+[ 809.847] latency: input -> screen 157 ms (frame 2 after it); frames drawn (ms): 69-100 124-157
+[ 809.990] inject: wait 1500
+[ 811.497] inject: key RETURN
+[ 811.804] inject: wait 55000
+[ 811.950] latency: input -> screen 450 ms (frame 7 after it); frames drawn (ms): 61-98 131-173 197-229 267-307 327-357 378-409 430-450
+[ 812.094] status: 13946 frames (+189 in 10 s), RSS 163 MB, CPU 441.8 s, net rx 44906 kB tx 1711 kB, 7 sockets open, 72 connects, 0 errors, input gap max 283 ms
+[ 812.105] media: can play 'video/mp4; codecs="av01.0.13M.08"; width=3840; height=2160; framerate=60' key_system=''? no
+[ 812.108] media: can play 'video/mp4; codecs="av01.0.12M.08"; width=2560; height=1440; framerate=60' key_system=''? no
+[ 812.112] media: can play 'video/mp4; codecs="av01.0.09M.08"; width=1920; height=1080; framerate=60' key_system=''? no
+[ 812.116] media: can play 'video/mp4; codecs="av01.0.08M.08"; width=1280; height=720; framerate=60' key_system=''? no
+[ 812.125] media: can play 'video/mp4; codecs="avc1.64002A"; width=1920; height=1080; framerate=60' key_system=''? no
+[ 812.128] media: can play 'video/mp4; codecs="avc1.4D4020"; width=1280; height=720; framerate=60' key_system=''? no
+[ 812.134] media: can play 'audio/mp4; codecs="ec-3"; channels=6' key_system=''? no
+[ 812.137] media: can play 'audio/mp4; codecs="ac-3"; channels=6' key_system=''? no
+[ 812.141] media: can play 'audio/mp4; codecs="iamf.001.001.Opus"' key_system=''? no
+[ 812.216] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 812.587] player: create video=1 (video/mp4; codecs="avc1.4D401F" 854x480) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[ 812.595] player: seek to 0.000 s (ticket 1)
+[ 812.661] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 812.841] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 812.994] player: playback rate 1.0
+[ 813.238] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 813.590] egl: 21.7 fps over the last 30 s
+[ 822.099] status: 14193 frames (+247 in 10 s), RSS 170 MB, CPU 454.0 s, net rx 46909 kB tx 1754 kB, 8 sockets open, 74 connects, 0 errors, input gap max 304 ms
+[ 832.091] status: 14448 frames (+255 in 10 s), RSS 171 MB, CPU 465.3 s, net rx 48231 kB tx 1771 kB, 7 sockets open, 74 connects, 0 errors, input gap max 65 ms
+[ 842.100] status: 14708 frames (+260 in 10 s), RSS 171 MB, CPU 476.0 s, net rx 48935 kB tx 1781 kB, 6 sockets open, 74 connects, 0 errors, input gap max 58 ms
+[ 843.607] egl: 25.6 fps over the last 30 s
+[ 852.092] status: 14967 frames (+259 in 10 s), RSS 173 MB, CPU 487.7 s, net rx 50191 kB tx 1797 kB, 6 sockets open, 74 connects, 0 errors, input gap max 70 ms
+[ 862.092] status: 15230 frames (+263 in 10 s), RSS 174 MB, CPU 499.1 s, net rx 51058 kB tx 1815 kB, 6 sockets open, 74 connects, 0 errors, input gap max 67 ms
+[ 866.431] net: connect udp x.x.x.x:443 -> 0 (errno 97)
+[ 866.811] inject: grab
+[ 866.816] inject: link https://www.youtube.com/tv?v=JGwWNGJdvx8
+[ 866.928] player: destroyed (1618 frames decoded, 338 dropped, 27 audio underruns)
+[ 867.233] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-15352.ppm
+[ 867.345] inject: wait 7000
+[ 872.093] status: 15442 frames (+212 in 10 s), RSS 166 MB, CPU 506.8 s, net rx 51626 kB tx 1888 kB, 6 sockets open, 75 connects, 0 errors, input gap max 348 ms
+[ 873.675] egl: 23.9 fps over the last 30 s
+[ 874.352] inject: key DOWN
+[ 874.539] latency: input -> screen 185 ms (frame 2 after it); frames drawn (ms): 95-127 146-185
+[ 874.658] inject: wait 1500
+[ 876.168] inject: key RETURN
+[ 876.471] inject: wait 55000
+[ 876.648] latency: input -> screen 476 ms (frame 7 after it); frames drawn (ms): 86-138 163-206 229-259 283-312 330-363 380-420 447-476
+[ 876.881] media: can play 'video/mp4; codecs="av01.0.12M.08"; width=3840; height=2160; framerate=24' key_system=''? no
+[ 876.889] media: can play 'video/webm; codecs="vp9"; width=3840; height=2160; framerate=24' key_system=''? no
+[ 877.078] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 877.618] player: create video=1 (video/mp4; codecs="avc1.4D401E" 854x480) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[ 877.632] player: seek to 0.000 s (ticket 1)
+[ 877.923] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 878.138] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 878.193] player: playback rate 1.0
+[ 878.520] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 878.550] net: connect tcp x.x.x.x:443 -> -1 (errno 115)
+[ 882.093] status: 15656 frames (+214 in 10 s), RSS 170 MB, CPU 515.1 s, net rx 52869 kB tx 1926 kB, 7 sockets open, 78 connects, 0 errors, input gap max 265 ms
+[ 892.094] status: 15888 frames (+232 in 10 s), RSS 171 MB, CPU 525.5 s, net rx 54638 kB tx 1944 kB, 7 sockets open, 78 connects, 0 errors, input gap max 107 ms
+[ 902.099] status: 16137 frames (+249 in 10 s), RSS 173 MB, CPU 536.0 s, net rx 55934 kB tx 1957 kB, 7 sockets open, 78 connects, 0 errors, input gap max 86 ms
+[ 903.711] egl: 23.8 fps over the last 30 s
+[ 912.097] status: 16396 frames (+259 in 10 s), RSS 174 MB, CPU 546.9 s, net rx 57516 kB tx 1975 kB, 6 sockets open, 78 connects, 0 errors, input gap max 56 ms
+[ 922.096] status: 16653 frames (+257 in 10 s), RSS 176 MB, CPU 558.3 s, net rx 58950 kB tx 1993 kB, 6 sockets open, 78 connects, 0 errors, input gap max 60 ms
+[ 931.472] inject: grab
+[ 931.476] inject: link https://www.youtube.com/tv?v=TcMBFSGVi1c
+[ 931.638] player: destroyed (1281 frames decoded, 152 dropped, 27 audio underruns)
+[ 931.779] inject: wait 7000
+[ 931.973] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-16896.ppm
+[ 932.095] status: 16899 frames (+246 in 10 s), RSS 166 MB, CPU 569.0 s, net rx 60261 kB tx 2012 kB, 6 sockets open, 78 connects, 0 errors, input gap max 347 ms
+[ 932.101] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 933.742] egl: 25.4 fps over the last 30 s
+[ 938.784] inject: key DOWN
+[ 938.959] latency: input -> screen 164 ms (frame 2 after it); frames drawn (ms): 77-107 128-164
+[ 939.087] inject: wait 1500
+[ 940.594] inject: key RETURN
+[ 940.899] inject: wait 55000
+[ 941.095] latency: input -> screen 498 ms (frame 7 after it); frames drawn (ms): 96-132 160-194 210-245 277-313 346-388 410-449 479-498
+[ 941.665] net: connect udp x.x.x.x:443 -> 0 (errno 11)
+[ 942.009] media: can play 'video/mp4; codecs="av01.0.08M.08"; width=1080; height=1920; framerate=24' key_system=''? no
+[ 942.013] media: can play 'video/mp4; codecs="av01.0.05M.08"; width=720; height=1280; framerate=24' key_system=''? no
+[ 942.017] media: can play 'video/mp4; codecs="av01.0.04M.08"; width=608; height=1080; framerate=24' key_system=''? no
+[ 942.020] media: can play 'video/mp4; codecs="av01.0.01M.08"; width=360; height=640; framerate=24' key_system=''? no
+[ 942.023] media: can play 'video/mp4; codecs="av01.0.00M.08"; width=240; height=426; framerate=24' key_system=''? no
+[ 942.026] media: can play 'video/webm; codecs="vp9"; width=1080; height=1920; framerate=24' key_system=''? no
+[ 942.030] media: can play 'video/webm; codecs="vp9"; width=720; height=1280; framerate=24' key_system=''? no
+[ 942.035] media: can play 'video/webm; codecs="vp9"; width=608; height=1080; framerate=24' key_system=''? no
+[ 942.040] media: can play 'video/webm; codecs="vp9"; width=480; height=854; framerate=24' key_system=''? no
+[ 942.043] media: can play 'video/webm; codecs="vp9"; width=360; height=640; framerate=24' key_system=''? no
+[ 942.047] media: can play 'video/webm; codecs="vp9"; width=240; height=426; framerate=24' key_system=''? no
+[ 942.050] media: can play 'video/webm; codecs="vp9"; width=144; height=256; framerate=24' key_system=''? no
+[ 942.054] media: can play 'video/mp4; codecs="avc1.640028"; width=1080; height=1920; framerate=24' key_system=''? no
+[ 942.059] media: can play 'video/mp4; codecs="avc1.64001F"; width=720; height=1280; framerate=24' key_system=''? no
+[ 942.064] media: can play 'video/mp4; codecs="avc1.4D401E"; width=480; height=854; framerate=24' key_system=''? yes
+[ 942.096] status: 17096 frames (+197 in 10 s), RSS 167 MB, CPU 572.6 s, net rx 61203 kB tx 2100 kB, 8 sockets open, 80 connects, 0 errors, input gap max 115 ms
+[ 942.802] player: create video=1 (video/mp4; codecs="avc1.4D401E" 480x854) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[ 942.817] player: seek to 0.000 s (ticket 1)
+[ 942.943] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 943.243] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 943.273] player: playback rate 1.0
+[ 952.091] status: 17306 frames (+210 in 10 s), RSS 173 MB, CPU 585.8 s, net rx 63406 kB tx 2136 kB, 9 sockets open, 96 connects, 0 errors, input gap max 333 ms
+[ 958.356] player: end of stream
+[ 958.364] player: playback rate 0.0
+[ 958.471] player: destroyed (360 frames decoded, 58 dropped, 28 audio underruns)
+[ 959.135] player: create video=1 (video/mp4; codecs="avc1.4D401E" 854x480) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[ 959.168] player: seek to 0.000 s (ticket 1)
+[ 959.242] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[ 959.482] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[ 960.032] player: playback rate 1.0
+[ 962.096] status: 17545 frames (+239 in 10 s), RSS 171 MB, CPU 597.4 s, net rx 63942 kB tx 2156 kB, 8 sockets open, 102 connects, 0 errors, input gap max 281 ms
+[ 963.747] egl: 21.5 fps over the last 30 s
+[ 972.097] status: 17802 frames (+257 in 10 s), RSS 172 MB, CPU 607.9 s, net rx 64614 kB tx 2175 kB, 7 sockets open, 102 connects, 0 errors, input gap max 67 ms
+[ 982.099] status: 18063 frames (+261 in 10 s), RSS 174 MB, CPU 618.3 s, net rx 66254 kB tx 2189 kB, 6 sockets open, 102 connects, 0 errors, input gap max 70 ms
+[ 992.094] status: 18315 frames (+252 in 10 s), RSS 175 MB, CPU 629.0 s, net rx 68159 kB tx 2209 kB, 5 sockets open, 102 connects, 0 errors, input gap max 61 ms
+[ 993.764] egl: 25.7 fps over the last 30 s
+[ 995.907] inject: grab
+[ 995.915] inject: link https://www.youtube.com/tv?v=hT_nvWreIhg
+[ 996.214] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-18416.ppm
+[ 996.215] inject: wait 7000
+[ 996.242] player: destroyed (864 frames decoded, 81 dropped, 28 audio underruns)
+[1002.099] status: 18522 frames (+207 in 10 s), RSS 169 MB, CPU 635.7 s, net rx 68293 kB tx 2304 kB, 6 sockets open, 103 connects, 0 errors, input gap max 280 ms
+[1003.218] inject: key DOWN
+[1003.397] latency: input -> screen 176 ms (frame 2 after it); frames drawn (ms): 74-114 143-175
+[1003.522] inject: wait 1500
+[1005.028] inject: key RETURN
+[1005.328] inject: wait 55000
+[1005.495] latency: input -> screen 464 ms (frame 6 after it); frames drawn (ms): 83-120 151-186 216-248 265-300 332-401 432-464
+[1006.998] player: create video=1 (video/mp4; codecs="avc1.4D401E" 854x480) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[1007.017] player: seek to 0.000 s (ticket 1)
+[1007.123] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[1007.314] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[1007.363] player: playback rate 1.0
+[1012.091] status: 18723 frames (+201 in 10 s), RSS 174 MB, CPU 645.0 s, net rx 70419 kB tx 2360 kB, 8 sockets open, 112 connects, 0 errors, input gap max 297 ms
+[1022.094] status: 18941 frames (+218 in 10 s), RSS 174 MB, CPU 656.1 s, net rx 70499 kB tx 2362 kB, 7 sockets open, 113 connects, 0 errors, input gap max 74 ms
+[1023.800] egl: 20.8 fps over the last 30 s
+[1032.093] status: 19179 frames (+238 in 10 s), RSS 174 MB, CPU 667.2 s, net rx 70499 kB tx 2363 kB, 6 sockets open, 116 connects, 0 errors, input gap max 70 ms
+[1037.699] player: end of stream
+[1037.707] player: playback rate 0.0
+[1037.784] player: destroyed (718 frames decoded, 113 dropped, 29 audio underruns)
+[1038.251] player: create video=1 (video/mp4; codecs="avc1.4D401E" 854x480) audio=4 (audio/webm; codecs="opus" 48000 Hz 2 ch) mode=0 drm=(nil)
+[1038.258] player: seek to 0.000 s (ticket 1)
+[1038.352] player: audio 48000 Hz 2 ch format 8 -> 48000 Hz stereo S16
+[1038.539] player: presenting at 0.000 s (4 frames, 12168 audio frames queued)
+[1038.549] player: playback rate 1.0
+[1042.099] status: 19419 frames (+240 in 10 s), RSS 171 MB, CPU 678.7 s, net rx 71114 kB tx 2390 kB, 4 sockets open, 120 connects, 0 errors, input gap max 327 ms
+[1052.099] status: 19682 frames (+263 in 10 s), RSS 173 MB, CPU 689.8 s, net rx 72914 kB tx 2410 kB, 4 sockets open, 120 connects, 0 errors, input gap max 72 ms
+[1053.818] egl: 25.0 fps over the last 30 s
+[1060.334] inject: grab
+[1060.759] egl: saved /media/cryptofs/apps/usr/palm/applications/com.youtube.touchpad/data/frame-19904.ppm
+[1062.094] status: 19939 frames (+257 in 10 s), RSS 174 MB, CPU 700.2 s, net rx 74142 kB tx 2425 kB, 4 sockets open, 120 connects, 0 errors, input gap max 278 ms
+[1072.092] status: 20201 frames (+262 in 10 s), RSS 175 MB, CPU 711.0 s, net rx 75352 kB tx 2506 kB, 3 sockets open, 120 connects, 0 errors, input gap max 70 ms
+[1082.099] status: 20467 frames (+266 in 10 s), RSS 176 MB, CPU 721.5 s, net rx 76693 kB tx 2518 kB, 3 sockets open, 120 connects, 0 errors, input gap max 72 ms
+[1083.822] egl: 26.1 fps over the last 30 s
+[1092.094] status: 20731 frames (+264 in 10 s), RSS 178 MB, CPU 732.4 s, net rx 78183 kB tx 2535 kB, 3 sockets open, 120 connects, 0 errors, input gap max 63 ms
+[1102.094] status: 20996 frames (+265 in 10 s), RSS 178 MB, CPU 743.1 s, net rx 79780 kB tx 2557 kB, 3 sockets open, 120 connects, 0 errors, input gap max 77 ms
+[1112.096] status: 21260 frames (+264 in 10 s), RSS 180 MB, CPU 753.9 s, net rx 80992 kB tx 2572 kB, 3 sockets open, 120 connects, 0 errors, input gap max 63 ms
+[1113.844] egl: 26.4 fps over the last 30 s
+[1122.098] status: 21528 frames (+268 in 10 s), RSS 181 MB, CPU 765.1 s, net rx 82347 kB tx 2583 kB, 3 sockets open, 120 connects, 0 errors, input gap max 71 ms
+[1132.096] status: 21788 frames (+260 in 10 s), RSS 182 MB, CPU 776.0 s, net rx 84161 kB tx 2594 kB, 3 sockets open, 120 connects, 0 errors, input gap max 75 ms
+[1142.092] status: 22062 frames (+274 in 10 s), RSS 183 MB, CPU 786.4 s, net rx 84161 kB tx 2595 kB, 3 sockets open, 120 connects, 0 errors, input gap max 80 ms
+[1143.853] egl: 26.9 fps over the last 30 s
+[1152.095] status: 22335 frames (+273 in 10 s), RSS 183 MB, CPU 796.6 s, net rx 84677 kB tx 2598 kB, 3 sockets open, 120 connects, 0 errors, input gap max 53 ms
+[1162.094] status: 22609 frames (+274 in 10 s), RSS 183 MB, CPU 807.2 s, net rx 85790 kB tx 2604 kB, 3 sockets open, 120 connects, 0 errors, input gap max 66 ms
+[1172.096] status: 22871 frames (+262 in 10 s), RSS 182 MB, CPU 818.9 s, net rx 88249 kB tx 2620 kB, 3 sockets open, 120 connects, 0 errors, input gap max 74 ms
+[1173.892] egl: 26.9 fps over the last 30 s
+[1182.099] status: 23145 frames (+274 in 10 s), RSS 182 MB, CPU 828.9 s, net rx 88249 kB tx 2620 kB, 3 sockets open, 120 connects, 0 errors, input gap max 56 ms
+[1192.097] status: 23420 frames (+275 in 10 s), RSS 182 MB, CPU 839.1 s, net rx 88249 kB tx 2620 kB, 3 sockets open, 120 connects, 0 errors, input gap max 61 ms
+[1202.094] status: 23697 frames (+277 in 10 s), RSS 182 MB, CPU 849.3 s, net rx 88261 kB tx 2626 kB, 3 sockets open, 121 connects, 0 errors, input gap max 68 ms
+[1203.904] egl: 27.6 fps over the last 30 s
+[1212.098] status: 23970 frames (+273 in 10 s), RSS 182 MB, CPU 860.1 s, net rx 89339 kB tx 2632 kB, 3 sockets open, 121 connects, 0 errors, input gap max 59 ms
+[1219.778] sdl-egl: eglDestroySurface(0x2)
+[1219.804] sdl-egl: eglMakeCurrent(0x1, ctx 0x1) = 1 on thread 28034
+[1219.812] input: SDL event type 17
+[1219.815] input: SDL event type 1
+[1219.821] input: active event gain=0 state=0x4
+[1219.823] input: carded while playing: pausing
+[1219.825] egl: SDL's window surface changed 0x2 -> 0x1 (after event pump)
+[1220.299] input: SDL event type 1
+[1220.516] input: SDL event type 12
+[1220.964] player: playback rate 0.0
+[1221.003] input: active event gain=0 state=0x2
+[1221.006] input: SDL_QUIT (card closed)
+[1221.019] lifecycle: -> Blur
+[1221.191 cobalt E] [MainWebModule/28040:1129/185918.396897:ERROR:check.cc(248)] Check failed: false. 
+[1221.194] lifecycle: -> Conceal
+[1221.766] player: destroyed (4346 frames decoded, 381 dropped, 29 audio underruns)
