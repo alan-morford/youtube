@@ -20,7 +20,7 @@ CROSS_PREFIX ?= arm-linux-gnueabi-
 APP_GLIBC := /media/cryptofs/apps/usr/palm/applications/$(APP_ID)/glibc
 GLIBC_LIBS := ld-linux.so.3 libc.so.6 libm.so.6 libpthread.so.0 libdl.so.2 librt.so.1 \
               libresolv.so.2 libnss_dns.so.2 libnss_files.so.2
-VERSION  ?= 0.3.1
+VERSION  ?= 1.0.0
 
 REPO     := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 SPIKECOM := $(REPO)/spikes/common
@@ -99,6 +99,11 @@ ipk: check $(FONTS)/fonts.xml
 	# updater.cc: curl --cacert. A newline after each file: some lack one, and
 	# "-----END CERTIFICATE----------BEGIN..." made curl reject the bundle.
 	for f in $(EG)/content/ssl/certs/*.0; do cat $$f; echo; done > $(STAGE)/ca-certs.pem
+	# audiopolicy: Palm SDL opens the ALSA device named by appinfo's
+	# "audiopolicy" (libSDL's SDL_WebOsHookGetAlsaDeviceName), default "flash"
+	# -> PulseAudio's pflash sink, which webOS's "Mute Sound" silences.
+	# "media" (/etc/asound.conf pcm.media -> pmedia) is the sink the music and
+	# video players use: it follows the media volume and ignores Mute Sound.
 	printf '%s\n' '{' \
 	  '  "id": "$(APP_ID)",' \
 	  '  "version": "$(VERSION)",' \
@@ -108,6 +113,7 @@ ipk: check $(FONTS)/fonts.xml
 	  '  "title": "$(TITLE)",' \
 	  '  "icon": "icon.png",' \
 	  '  "splashicon": "icon-256x256.png",' \
+	  '  "audiopolicy": "media",' \
 	  '  "requiredMemory": $(REQ_MEM)' \
 	  '}' > $(STAGE)/appinfo.json
 	python3 $(SPIKECOM)/mkipk.py $(STAGE) $(OUT) --exec glibc/ld-linux.so.3

@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <atomic>
 #include <set>
 #include <string>
 
@@ -19,6 +20,45 @@
 #include "starboard/audio_sink.h"
 #include "starboard/drm.h"
 #include "starboard/media.h"
+
+// ---------------------------------------------------------------- "needs DRM" notice
+// When YouTube has only encrypted (Widevine/PlayReady) formats of a video for
+// this session, it asks whether the video's own H.264 can play with each key
+// system, gets "no" (we have no CDM), creates no player and shows its generic
+// "This video format is not supported". Clear playback never asks H.264 with
+// a key system (YouTube's start-up probes are VP9). So: such a question, then
+// no player within kNoticeAfterUs (and none playing), means the video was
+// offered DRM-only, and the app says so in plain words next to YouTube's error.
+namespace {
+constexpr int64_t kNoticeAfterUs = 7000000;
+std::atomic<int64_t> g_drm_ask_us{0};    // last H.264-with-key-system question
+std::atomic<bool> g_drm_needed{false};   // a player was created with DRM
+
+bool AskedH264WithKeySystem(const char* mime, const char* key_system) {
+  return key_system && *key_system && strstr(mime, "video/mp4") && (strstr(mime, "avc1") || strstr(mime, "avc3"));
+}
+}  // namespace
+
+void MediaPlayerCreated(bool needs_drm) {
+  g_drm_ask_us = 0;
+  if (needs_drm) g_drm_needed = true;
+}
+
+void MediaNoticeTick() {
+  int64_t t = g_drm_ask_us;
+  bool now = g_drm_needed.exchange(false);
+  if (!now && !(t && NowUs() - t > kNoticeAfterUs)) return;
+  g_drm_ask_us = 0;
+  if (PlayerVideoActive()) {  // a video plays after all (a question about another one): say nothing
+    PLOG("media: DRM question, but a video is playing: no notice");
+    return;
+  }
+  PLOG("media: video offered only with DRM: notice");
+  NoticeShow("This video can\u2019t play on the TouchPad",
+             "YouTube offered this video only with copy protection (DRM), and the TouchPad has none.\n"
+             "Watching as a guest? Sign in: YouTube usually sends signed-in viewers a version that plays here. "
+             "Movies and rentals always need DRM.");
+}
 
 extern "C" {
 
@@ -54,12 +94,14 @@ SbMediaSupportType SbMediaCanPlayMimeAndKeySystem(const char* mime, const char* 
     int ch = Param(mime, "channels=");
     if ((aac || opus) && ch <= 2) r = kSbMediaSupportTypeProbably;
   }
+  if (AskedH264WithKeySystem(mime, key_system)) g_drm_ask_us = NowUs();
   // Each distinct query once (YouTube repeats them per video).
   static std::set<std::string> seen;
   static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
   pthread_mutex_lock(&mu);
   bool fresh = seen.size() < 300 && seen.insert(std::string(mime) + "|" + (key_system ? key_system : "")).second;
   pthread_mutex_unlock(&mu);
+  if (key_system && *key_system) fresh = true;  // DRM queries: every one (they tell a DRM-only video apart)
   if (fresh)
     PLOG("media: can play '%s' key_system='%s'? %s", mime, key_system ? key_system : "",
          r == kSbMediaSupportTypeProbably ? "yes" : "no");

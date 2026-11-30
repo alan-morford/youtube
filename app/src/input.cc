@@ -26,6 +26,7 @@
 #include "platform.h"
 #include "starboard/input.h"
 #include "starboard/key.h"
+#include "starboard/media.h"
 
 volatile int64_t g_last_input_us = 0;
 
@@ -369,8 +370,9 @@ SbKey MapKey(SDLKey k) {
 
 void Key(const SDL_KeyboardEvent& e) {
   g_last_input_us = NowUs();
-  if (UpdaterVisible()) {  // modal: Back closes it, other keys wait
-    if (e.type == SDL_KEYDOWN && e.keysym.sym == SDLK_ESCAPE) UpdaterDismiss();
+  if (UpdaterVisible()) {  // modal: Back closes it (and Enter a notice), other keys wait
+    bool enter = e.keysym.sym == SDLK_RETURN || e.keysym.sym == SDLK_KP_ENTER;
+    if (e.type == SDL_KEYDOWN && (e.keysym.sym == SDLK_ESCAPE || (enter && NoticeVisible()))) UpdaterDismiss();
     return;
   }
   bool enter = e.keysym.sym == SDLK_RETURN || e.keysym.sym == SDLK_KP_ENTER;
@@ -472,6 +474,9 @@ int InputMaxGapMs() {
 //   key UP|DOWN|LEFT|RIGHT|RETURN|ESCAPE|SPACE|PLAY|PAUSE   tap X Y   wait MS   grab
 //   keygap MS   keycode N   link URL   event blur|focus|conceal|reveal|freeze|unfreeze
 //   card off|on   (simulates minimizing the app to a card / reopening it)
+//   touch X Y     (a finger tap at screen px, through the popup and remote)
+//   notice        (shows the "needs DRM" notice)
+//   drmask        (asks H.264 with a key system, as YouTube does for a DRM-only video)
 // (grab saves the next rendered frame as <data>/frame-<n>.ppm)
 namespace {
 std::vector<std::string> g_script;
@@ -522,7 +527,12 @@ void ScriptTick() {
     sscanf(l.c_str(), "%31s %199s", cmd, arg);
     PLOG("inject: %s", l.c_str());
     if (!strcmp(cmd, "key")) {
-      SendKey(NamedKey(arg));
+      SbKey k = NamedKey(arg);
+      if (UpdaterVisible()) {  // the popup is modal, as for a real key (Key)
+        if (k == kSbKeyEscape || (k == kSbKeyReturn && NoticeVisible())) UpdaterDismiss();
+      } else {
+        SendKey(k);
+      }
       g_last_input_us = now;
       g_script_next = now + g_key_gap;
     } else if (!strcmp(cmd, "remote")) {  // remote WIDE|TOGGLE|CC|PAUSE|PREV|NEXT|OK|BACK: an on-screen remote button
@@ -543,6 +553,16 @@ void ScriptTick() {
     } else if (!strcmp(cmd, "tap") && sscanf(l.c_str(), "%*s %d %d", &x, &y) == 2) {
       Click(x, y);
       g_last_input_us = now;
+      g_script_next = now + 300000;
+    } else if (!strcmp(cmd, "touch") && sscanf(l.c_str(), "%*s %d %d", &x, &y) == 2) {  // a finger tap, screen px
+      TouchDown(0, x, y);
+      TouchUp(0, x, y);
+      g_script_next = now + 300000;
+    } else if (!strcmp(cmd, "notice")) {  // show the "needs DRM" notice
+      MediaPlayerCreated(true);
+      g_script_next = now + 300000;
+    } else if (!strcmp(cmd, "drmask")) {  // YouTube's question for a DRM-only video (the notice follows if no player)
+      SbMediaCanPlayMimeAndKeySystem("video/mp4; codecs=\"avc1.4D400C\"", "com.widevine.alpha");
       g_script_next = now + 300000;
     } else if (!strcmp(cmd, "keycode")) {  // keycode N (Starboard key, decimal or 0x hex)
       SendKey(static_cast<SbKey>(strtol(arg, nullptr, 0)), 0, 0, kSbInputDeviceTypeRemote);
@@ -577,6 +597,7 @@ void ScriptTick() {
 
 bool InputPump() {
   if (!UpdaterPump()) return false;
+  MediaNoticeTick();
   ScriptTick();
   RemoteTick();
   KeyboardTick();

@@ -118,6 +118,14 @@ bool UpdaterVisible();
 void UpdaterTouch(bool down, float x, float y);  // screen px, while visible
 void UpdaterTouchMove(float y);                   // finger 0 dragging: scrolls the notes
 void UpdaterDismiss();
+// updater.cc: a message panel with an OK button, in the update popup's style
+// (main thread). Touches and Back/Enter go to it while it is up.
+void NoticeShow(const char* title, const char* text);
+bool NoticeVisible();
+// media.cc: shows the "needs DRM" notice when YouTube only offered a video
+// encrypted (main thread, every loop); player.cc reports players.
+void MediaNoticeTick();
+void MediaPlayerCreated(bool needs_drm);
 // osk.cc: the webOS virtual keyboard
 void OskShow();
 void OskHide();

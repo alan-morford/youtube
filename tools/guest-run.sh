@@ -3,20 +3,26 @@
 # reports, per video, whether a player was created and whether DRM was asked for.
 #   tools/guest-run.sh VIDEO_ID [VIDEO_ID...]
 #   tools/guest-run.sh -f script.txt      # run a raw inject script instead
-# Env: DEVICE=<nduid> (novacom -l), NOVACOM=<path to novacom> (default: novacom
-# on PATH, else the Windows SDK path used by run-spike.sh), WAIT=55 (s per video).
+# Env: DEVICE=<nduid> (novacom -l), NOVACOM=<path to novacom> (default: the
+# Windows SDK novacom.exe used by run-spike.sh if present, else novacom on PATH), WAIT=55 (s per video).
 # Frames land in app/logs/guest-<n>.ppm (gitignored), the log excerpt on stdout.
 #
 # How it drives the app: a deep link ("link https://www.youtube.com/tv?v=ID")
-# reloads YouTube onto its account picker, with "Add account" focused; DOWN
-# then RETURN picks "Watch as guest", and YouTube then opens the linked video
-# (after any ads). Taps don't work on the picker; keys do.
+# reloads YouTube onto its account picker. With no accounts on the device
+# "Add account" is focused; with accounts, the first account, whose gear
+# (one DOWN) opens "Use account / Remove account". "Watch as guest" is the
+# bottom row and further DOWNs stay on it, so DOWN x3 then RETURN picks it in
+# both cases; YouTube then opens the linked video (after any ads). Taps don't
+# work on the picker; keys do.
 # inject.txt is written to /tmp and moved into place, because the app polls
 # for it every second and would otherwise read a half-written (empty) file.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 if [ -z "${NOVACOM:-}" ]; then
-  NOVACOM=$(command -v novacom || echo "/mnt/c/Program Files (x86)/HP webOS/SDK/bin/novacom.exe")
+  # WSL: the device is on Windows' USB, so Windows' novacom.exe reaches it
+  # (a Linux novacom inside WSL can't), the same default as run-spike.sh.
+  win="/mnt/c/Program Files (x86)/HP webOS/SDK/bin/novacom.exe"
+  if [ -x "$win" ]; then NOVACOM=$win; else NOVACOM=$(command -v novacom || echo novacom); fi
 fi
 if [ -z "${DEVICE:-}" ]; then
   DEVICE=$("$NOVACOM" -l 2>/dev/null | tr -d '\r' | awk 'NF>=2{print $2}')
@@ -33,7 +39,7 @@ if [ "${1:-}" = -f ]; then
 else
   [ $# -gt 0 ] || { echo "usage: $0 VIDEO_ID... | -f script.txt" >&2; exit 1; }
   for v in "$@"; do
-    printf 'link https://www.youtube.com/tv?v=%s\nwait 7000\nkey DOWN\nwait 1500\nkey RETURN\nwait %d\ngrab\n' \
+    printf 'link https://www.youtube.com/tv?v=%s\nwait 7000\nkey DOWN\nwait 800\nkey DOWN\nwait 800\nkey DOWN\nwait 1500\nkey RETURN\nwait %d\ngrab\n' \
       "$v" "$(( ${WAIT:-55} * 1000 ))" >> "$script"
   done
 fi

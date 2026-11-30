@@ -417,7 +417,16 @@ struct Popup {
   int view[4] = {};          // the notes' scrolling area, image px: x0 y0 x1 y1
 };
 
+// SDL_ttf (FreeType) is not thread-safe: the update popup is composed on the
+// check thread, a notice on the main thread.
+pthread_mutex_t g_ttf_mu = PTHREAD_MUTEX_INITIALIZER;
+struct TtfLock {
+  TtfLock() { pthread_mutex_lock(&g_ttf_mu); }
+  ~TtfLock() { pthread_mutex_unlock(&g_ttf_mu); }
+};
+
 bool Compose(const std::string& version, const std::string& local, const std::string& notes, Popup* out) {
+  TtfLock lock;
   static Ttf ttf;
   static bool loaded = ttf.Load();
   if (!loaded) {
@@ -482,6 +491,55 @@ bool Compose(const std::string& version, const std::string& local, const std::st
   return true;
 }
 
+// A notice (NoticeShow): title, wrapped text and one OK button, the same
+// panel style. The notes canvas is a transparent pixel: nothing scrolls.
+bool ComposeNotice(const std::string& title_s, const std::string& text, Popup* out) {
+  TtfLock lock;
+  static Ttf ttf;
+  static bool loaded = ttf.Load();
+  if (!loaded) return false;
+  void* title = ttf.OpenFont("/usr/share/fonts/Prelude-Bold.ttf", 28);
+  void* body = ttf.OpenFont("/usr/share/fonts/Prelude-Medium.ttf", 19);
+  void* button = ttf.OpenFont("/usr/share/fonts/Prelude-Bold.ttf", 21);
+  if (!title || !body || !button) {
+    if (title) ttf.CloseFont(title);
+    if (body) ttf.CloseFont(body);
+    if (button) ttf.CloseFont(button);
+    return false;
+  }
+  constexpr int kW = 560, kPad = 32, kBtnH = 54;
+  int text_w = kW - 2 * kPad, th = ttf.FontHeight(title), lh = ttf.FontHeight(body) + 4;
+  std::vector<std::string> lines;
+  size_t i = 0;
+  while (i <= text.size()) {  // paragraphs split at \n, an empty line between them
+    size_t e = text.find('\n', i);
+    if (e == std::string::npos) e = text.size();
+    if (!lines.empty()) lines.push_back("");
+    for (auto& w : Wrap(&ttf, body, text.substr(i, e - i), text_w)) lines.push_back(w);
+    i = e + 1;
+  }
+  int y_text = kPad + th + 16, y_button = y_text + int(lines.size()) * lh + 20, h = y_button + kBtnH + kPad;
+  auto* c = new Canvas(kW, h);
+  c->Box(0, 0, kW, h, 24, kPanel);
+  DrawText(c, &ttf, title, title_s, kPad, kPad, kText);
+  for (size_t k = 0; k < lines.size(); k++) DrawText(c, &ttf, body, lines[k], kPad, y_text + int(k) * lh, kSubtle);
+  const char* kOk = "OK";
+  int bw = TextWidth(&ttf, button, kOk) + 96, bx1 = kW - kPad, bx0 = bx1 - bw, by1 = y_button + kBtnH;
+  c->Box(bx0, y_button, bx1, by1, kBtnH / 2.f, kText);  // light, like YouTube's focused buttons
+  DrawText(c, &ttf, button, kOk, bx0 + (bw - TextWidth(&ttf, button, kOk)) / 2,
+           y_button + (kBtnH - ttf.FontHeight(button)) / 2, kPanel);
+  ttf.CloseFont(title);
+  ttf.CloseFont(body);
+  ttf.CloseFont(button);
+  out->canvas = c;
+  out->notes = new Canvas(1, 1);
+  int u[4] = {bx0, y_button, bx1, by1}, none[4] = {-1000, -1000, -1000, -1000};
+  memcpy(out->update, u, sizeof u);
+  memcpy(out->later, none, sizeof none);
+  memset(out->view, 0, sizeof out->view);
+  return true;
+}
+
 // ---------------------------------------------------------------- state
 pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 Popup g_ready;                 // composed, waiting to be shown (under g_mu)
@@ -497,6 +555,7 @@ int g_drag_scroll = 0;
 bool g_dragging = false;
 constexpr float kDragSlop = 12;  // px before a touch is a drag rather than a press
 int64_t g_quit_at = 0;         // main thread
+bool g_notice = false;         // the shown popup is a notice, not the update (main thread)
 
 std::string LocalVersion() {
   char v[64] = "";
@@ -570,6 +629,7 @@ bool In(const int* b, float x, float y) {
 
 void Hide() {
   g_visible = false;
+  g_notice = false;
   g_pressed = 0;
   OverlaySetPopup(nullptr, 0, 0, 0, 0, nullptr, 0, 0, 0, 0, 0);
 }
@@ -664,7 +724,10 @@ void UpdaterTouch(bool down, float x, float y) {
     return;
   }
   if (!hit || hit != was) return;
-  if (hit == 1) {
+  if (g_notice) {
+    PLOG("notice: OK");
+    Hide();
+  } else if (hit == 1) {
     PLOG("update: not now");
     Hide();
   } else {
@@ -689,7 +752,31 @@ void UpdaterTouchMove(float y) {
 
 void UpdaterDismiss() {
   if (!g_visible) return;
-  PLOG("update: dismissed");
+  PLOG(g_notice ? "notice: dismissed" : "update: dismissed");
   Hide();
   g_last_input_us = NowUs();
+}
+
+bool NoticeVisible() { return g_visible && g_notice; }
+
+// Main thread: a message in the popup's style, left of center so YouTube's
+// own error panel (on the right) stays readable. Not over the update popup.
+void NoticeShow(const char* title, const char* text) {
+  if (g_visible) return;
+  Popup p;
+  if (!ComposeNotice(title, text, &p)) return;
+  g_shown = p;
+  g_x0 = std::max(16, (DisplayWidth() * 5 / 8 - p.canvas->w) / 2);
+  g_y0 = (DisplayHeight() - p.canvas->h) / 2;
+  g_scroll = g_scroll_max = 0;
+  OskHide();
+  OverlaySetPopup(&p.canvas->px, p.canvas->w, p.canvas->h, g_x0, g_y0, &p.notes->px, 1, 1, 0, 0, 0);
+  delete p.canvas;
+  delete p.notes;
+  g_shown.canvas = nullptr;
+  g_shown.notes = nullptr;
+  g_visible = true;
+  g_notice = true;
+  g_last_input_us = NowUs();
+  PLOG("notice: shown: %s", title);
 }

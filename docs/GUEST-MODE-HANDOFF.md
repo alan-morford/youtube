@@ -20,6 +20,71 @@ Status as of 2026-11-29. For the porter and for a Linux build VM picking this up
   `tunnelmode=true` (this player has no tunnel mode). A platform that says yes
   to everything can be offered formats it can't play. Proposed patch below.
 
+## Update 2026-11-30: reproduced, explained, and a message for it
+
+Second test session, on another TouchPad and network, with the app's own
+accounts already signed in on the device (debug build of 0.3.1).
+
+- **Reproduced once** out of ~60 guest playbacks (incl. 9 right after a switch from a signed-in account): "Me at the zoo"
+  (`jNQXAC9IVRw`), the first video right after switching from a signed-in
+  account to "Watch as guest", showed "This video format is not supported".
+  The same video played as a guest on every later try (also right after the
+  same switch).
+- **What happened, from the log:** YouTube asked whether the video's *own*
+  H.264 could play with each key system:
+
+  ```
+  media: can play 'video/mp4; codecs="avc1.4D400C"; width=320; height=240; framerate=15' key_system=''? yes
+  media: can play 'video/mp4; codecs="avc1.4D400C"' key_system='com.widevine.alpha'? no
+  media: can play 'video/mp4; codecs="avc1.4D400B"' key_system='com.widevine.alpha'? no
+  media: can play 'video/mp4; codecs="avc1.4D400C"' key_system='com.youtube.playready'? no
+  ...                                              key_system='com.microsoft.playready'? no
+  media: can play 'video/mp4; codecs="avc1.42001E, mp4a.40.2"' key_system=''? yes
+  ```
+
+  and then created no player at all. That is the DRM-only case: the formats
+  YouTube had for this session were encrypted, our "no" (no CDM) ended it
+  before `SbDrmCreateSystem`, which is why the first session's log could show
+  0 DRM calls while the README's explanation was still right. An older log
+  (2026-11-28) shows the same sequence. In every playback that worked, YouTube
+  never asked H.264 with a key system (its start-up probes are VP9 only), so
+  the sequence is a clean signal.
+- **So:** guest mode works for nearly everything; YouTube occasionally (and
+  not per video) serves a guest only encrypted formats. Not something the app
+  can or should get around (ground rules below).
+- **Probe answers (idea 2) were not the cause:** the failing session never got
+  as far as using a format.
+
+What changed in the app (released in 1.0.0):
+
+- `media.cc`: H.264 asked with a key system, then no player within 7 s and
+  no video playing (or a player created with DRM) -> a notice, drawn in the update popup's style left
+  of YouTube's error panel: "This video can't play on the TouchPad. YouTube
+  offered this video only with copy protection (DRM), and the TouchPad has
+  none. Watching as a guest? Sign in: ..." OK, Back or Enter closes it.
+  Debug builds log every key-system query (others stay once per launch).
+- `input.cc`: inject commands `touch X Y` (a real finger tap, through the
+  popup), `notice` (shows the notice) and `drmask` (asks the H.264-with-key-
+  system question, as YouTube does), and scripted keys respect the popup.
+  Checked on the device with `drmask`: the notice appears ~7 s after the
+  question on an idle screen; not when a player starts within that time; not
+  while a video plays. OK (tap), Back and Enter close it.
+- `tools/guest-verdict.sh`: new `DRM ONLY` verdict from that sequence; the
+  `DRM` one also counts players created with DRM, punch-out has its own
+  verdict, and a refused player is no longer reported as played.
+- `tools/guest-run.sh`: under WSL it uses Windows' novacom.exe.
+- `tools/guest-run.sh`: DOWN x3 then RETURN on the picker (see below).
+- Also tried as a guest: live streams (three channels live at the time) play;
+  ended streams show YouTube's own "This live stream recording is not
+  available"; a 4K60 upload plays at 480p. The Movies tab here only has
+  buy/rent titles, so no free (always-DRM) movie was available to try.
+- **Careful on a device with accounts:** the picker then focuses the first
+  account, and DOWN lands on its gear; RETURN there opens "Use account /
+  Remove account". From the avatar it is DOWN, DOWN to "Watch as guest";
+  further DOWNs stay there, hence DOWN x3 in `guest-run.sh`. After an error
+  screen a link can bring up a side panel listing the accounts instead (one
+  focused, "Add account" below, no guest button): check before RETURN.
+
 ## Ground rules (agreed with the project owner)
 
 - Guest playback is designed into YouTube's TV app; making it work here is

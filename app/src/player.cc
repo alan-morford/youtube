@@ -489,6 +489,7 @@ SbPlayer SbPlayerCreate(SbWindow, const SbPlayerCreationParam* param, SbPlayerDe
        param->video_stream_info.frame_height, param->audio_stream_info.codec,
        param->audio_stream_info.mime ? param->audio_stream_info.mime : "", param->audio_stream_info.samples_per_second,
        param->audio_stream_info.number_of_channels, param->output_mode, (void*)param->drm_system);
+  MediaPlayerCreated(param->drm_system != kSbDrmSystemInvalid);
   if (param->drm_system != kSbDrmSystemInvalid || param->output_mode != kSbPlayerOutputModeDecodeToTexture) {
     PLOG("player: refused: needs DRM or punch-out");
     return kSbPlayerInvalid;

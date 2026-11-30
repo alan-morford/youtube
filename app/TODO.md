@@ -1,6 +1,6 @@
 # YouTube for the HP TouchPad: status and to-do
 
-*Updated 29 Nov 2026 · current release: v0.3.1 (GitHub pre-release)*
+*Updated 30 Nov 2026 · current release: v1.0.0*
 
 ## Working on the device
 - **Runtime:** Google's Cobalt Evergreen 25.lts.60 (arm-softfp, Starboard 15),
@@ -8,8 +8,10 @@
   V8 runs with its JIT.
 - **Video:** YouTube's TV app with sign-in (QR code or yt.be/activate) and
   playback up to 480p. H.264, AAC and Opus are decoded with FFmpeg on one
-  thread, and audio goes out through SDL to PulseAudio, used as the master
-  clock. Shorts play too.
+  thread, and audio goes out through SDL to PulseAudio's media sink
+  (appinfo "audiopolicy": "media": media volume, unaffected by Mute Sound),
+  used as the master clock. Shorts and live streams play too. A video YouTube
+  offers only with DRM gets a plain-words notice (media.cc).
 - **Screen:** widescreen (the whole 16:9 page, letterboxed) or crop (zoom 1.06
   with the left menu kept in view).
 - **Input:**

@@ -398,7 +398,7 @@ void DrawPopup(int screen_w, int screen_h) {
     TexQuad(g_notes_tex, screen_w, screen_h, x + vx, y + vy - scroll, nw, nh);
     gl->glScissor(box[0], box[1], box[2], box[3]);
     gl->glDisable(0x0C11);
-    if (nh > vh) {  // scrollbar in the right margin
+    if (vh > 0 && nh > vh) {  // scrollbar in the right margin (none for a notice: no view)
       float track_x = x + vx + nw + 14, thumb_h = std::max(24.f, float(vh) * vh / nh);
       float thumb_y = y + vy + (vh - thumb_h) * scroll / float(nh - vh);
       Color(1, 0.12f);
