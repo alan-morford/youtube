@@ -1,6 +1,6 @@
 # YouTube for the HP TouchPad: status and to-do
 
-*Updated 30 Nov 2026 · current release: v1.0.0*
+*Updated 5 Dec 2026 · current release: v1.0.1*
 
 ## Working on the device
 - **Runtime:** Google's Cobalt Evergreen 25.lts.60 (arm-softfp, Starboard 15),
@@ -13,7 +13,10 @@
   used as the master clock. Shorts and live streams play too. A video YouTube
   offers only with DRM gets a plain-words notice (media.cc).
 - **Screen:** widescreen (the whole 16:9 page, letterboxed) or crop (zoom 1.06
-  with the left menu kept in view).
+  with the left menu kept in view). The screen times out as usual except while a
+  video plays: webOS never dims a full-screen PDK app by default, so the app
+  turns the timeout back on at its first frame and blocks it only while video
+  frames move (released 10 s after they stop; window_gl.cc).
 - **Input:**
   - An on-screen remote: touchpad with OK, Back, widescreen, previous /
     captions / play-pause / next. It hides to a button.

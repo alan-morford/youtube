@@ -20,6 +20,7 @@ for webOS, following the approach of the PS Vita port
   typed; the keyboard hides on Back, a tap elsewhere, or when a video starts
 - Touch: tap to click, swipe to move, two-finger tap for Back
 - Carding the app pauses the video; opening the card resumes it
+- The screen times out as usual, except while a video plays
 - Sound plays on the media channel: it follows the media volume and the
   volume buttons, and keeps playing when webOS "Mute Sound" is on
 - Live streams play; when YouTube offers a video only with DRM, the app
@@ -47,7 +48,7 @@ for webOS, following the approach of the PS Vita port
 
 ## Install
 
-Install `com.youtube.touchpad_1.0.0.ipk` from the
+Install `com.youtube.touchpad_1.0.1.ipk` from the
 [releases](https://github.com/alan-morford/youtube/releases) like any other
 ipk (e.g. with Preware or another homebrew installer, or `novacom` +
 `appinstaller/installNoVerify`). Later versions are offered by the app itself.
@@ -61,7 +62,7 @@ toolchain/setup.sh                       # cross GCC, sysroot (glibc 2.19), PDK
 spikes/s3-evergreen-load/fetch-evergreen.sh   # Cobalt Evergreen 25.lts (arm-softfp)
 spikes/s4-decode-bench/build-ffmpeg.sh   # static FFmpeg (h264/aac/opus, NEON)
 source ~/webos-yt-work/env.sh
-make -C app ipk                          # -> ~/webos-yt-work/out/com.youtube.touchpad_1.0.0.ipk
+make -C app ipk                          # -> ~/webos-yt-work/out/com.youtube.touchpad_1.0.1.ipk
 ```
 
 `tools/run-spike.sh install|launch|close|remove|log app` drives a device over

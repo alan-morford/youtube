@@ -896,7 +896,6 @@ bool DisplayInit() {
   }
   g.w = screen->w;
   g.h = screen->h;
-  PDL_ScreenTimeoutEnable(PDL_FALSE);  // video playback must not dim the screen
   SDL_ShowCursor(SDL_DISABLE);
   if (!LoadTables()) return false;
 
@@ -925,7 +924,36 @@ bool DisplayInit() {
   return true;
 }
 
+// The screen may time out and sleep as usual, except while a video plays.
+// webOS never dims a full-screen PDK app by default (PDK dev guide, "Display
+// access"; LunaSysMgr logs a pushDNAST for the window), so the first frame
+// turns the timeout back on: g_timeout_blocked starts true to match.
+// LunaSysMgr counts "don't time out" requests (pushDNAST): blocking it for
+// the app's whole life leaked one if the window opened while the screen was
+// off and locked (pushed twice, popped once on close), and the screen then
+// never slept again until a reboot. Blocking only while a video plays drops
+// the request on the first frame, and we let go of it before quitting.
+// Blocked as soon as frames move; released 10 s after they stop, so a
+// quality change or the gap to the next autoplay video doesn't toggle it
+// (webOS counts its timeout from the release).
+// PDL calls run on the render thread, beside SDL's event pump.
+namespace {
+std::atomic<bool> g_timeout_blocked{true};  // shutdown reads it from the main thread
+int64_t g_moving_us = 0;  // last time frames were moving
+}  // namespace
+
+void ScreenTimeoutApply() {
+  int64_t now = NowUs();
+  if (PlayerFramesMoving()) g_moving_us = now;
+  bool want = g_moving_us && now - g_moving_us < 10000000;
+  if (want == g_timeout_blocked) return;
+  g_timeout_blocked = want;
+  PDL_Err r = PDL_ScreenTimeoutEnable(want ? PDL_FALSE : PDL_TRUE);
+  PLOG("display: screen timeout %s (PDL %d)", want ? "blocked: video playing" : "allowed", (int)r);
+}
+
 void DisplayShutdown() {
+  if (g_timeout_blocked.exchange(false)) PDL_ScreenTimeoutEnable(PDL_TRUE);
   PDL_Quit();
   SDL_Quit();
 }

@@ -463,6 +463,15 @@ void DeleteTextures(void* c) {
 
 bool PlayerIsPlaying() { return g_playing > 0; }
 
+// A video is really moving: some player has rate > 0 and a new frame was shown
+// in the last 3 s. A rate > 0 alone stays set at the end of a video and while a
+// stream is stuck buffering.
+bool PlayerFramesMoving() {
+  if (g_playing <= 0) return false;
+  int64_t t = g_last_video_frame_us;
+  return t && NowUs() - t < 3000000;
+}
+
 // A video player is open and has shown a picture: full-screen playback,
 // paused or not (YouTube destroys the player when the video is left). Also
 // for 2 s after one closes: a quality change replaces the player, and the

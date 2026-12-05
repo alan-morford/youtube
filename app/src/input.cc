@@ -457,6 +457,7 @@ void InputCollect() {
   if (g_last_collect && now - g_last_collect > g_max_gap) g_max_gap = now - g_last_collect;
   g_last_collect = now;
   OskApplyKeyboard();
+  ScreenTimeoutApply();
   if (any) EventsWake();
 }
 
