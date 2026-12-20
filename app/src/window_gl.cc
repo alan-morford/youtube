@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "PDL.h"
+#include "PDL_Sensors.h"
 #include "SDL.h"
 #include "overlay.h"
 #include "platform.h"
@@ -243,13 +244,23 @@ bool WantGrab(long n) {
   return false;
 }
 
-// Full-screen video: Cobalt draws the scaled page and leaves the bars above
-// and below untouched, so they would show whatever the buffer held before.
+// Letterbox (widescreen, full-screen video, portrait): Cobalt clears the
+// whole surface to its page color, then draws the scaled page, so the bars
+// around it are cleared to black here.
 void ClearLetterboxBars() {
   RootTransform t;
   if (!AppliedRootTransform(&t)) return;
-  int bar = static_cast<int>(t.oy + 0.5f);
-  if (bar <= 0) return;
+  float m[6];
+  RootTransformMatrix(t, m);
+  float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;  // the page on the panel
+  for (float px : {0.f, float(LayoutWidth())})
+    for (float py : {0.f, float(LayoutHeight())}) {
+      float x = m[0] * px + m[1] * py + m[2], y = m[3] * px + m[4] * py + m[5];
+      x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
+    }
+  int l = std::max(0, int(x0 + 0.5f)), r = std::max(0, g.w - int(x1 + 0.5f));
+  int top = std::max(0, int(y0 + 0.5f)), bottom = std::max(0, g.h - int(y1 + 0.5f));
+  if (!l && !r && !top && !bottom) return;
   uint8_t scissor = r_gl.glIsEnabled(0x0C11 /* SCISSOR_TEST */);
   int32_t box[4];
   float color[4];
@@ -260,10 +271,13 @@ void ClearLetterboxBars() {
   r_gl.glEnable(0x0C11);
   r_gl.glColorMask(1, 1, 1, 1);
   r_gl.glClearColor(0, 0, 0, 1);
-  r_gl.glScissor(0, 0, g.w, bar);
-  r_gl.glClear(0x4000 /* COLOR_BUFFER_BIT */);
-  r_gl.glScissor(0, g.h - bar, g.w, bar);
-  r_gl.glClear(0x4000 /* COLOR_BUFFER_BIT */);
+  // (scissor y counts from the bottom)
+  const int boxes[4][4] = {{0, 0, g.w, bottom}, {0, g.h - top, g.w, top}, {0, 0, l, g.h}, {g.w - r, 0, r, g.h}};
+  for (auto& b : boxes) {
+    if (b[2] <= 0 || b[3] <= 0) continue;
+    r_gl.glScissor(b[0], b[1], b[2], b[3]);
+    r_gl.glClear(0x4000 /* COLOR_BUFFER_BIT */);
+  }
   r_gl.glClearColor(color[0], color[1], color[2], color[3]);
   r_gl.glColorMask(mask[0], mask[1], mask[2], mask[3]);
   r_gl.glScissor(box[0], box[1], box[2], box[3]);
@@ -300,15 +314,26 @@ void ClearNextFrame() {
 // (guest, no rail). The home page's box ends at 623, and with the left menu
 // open the menu covers x 300. Rows 54 and 91 stay clear of the typed text;
 // row 110, just below the box, is the page background.
+// Upright in crop mode only about x < 560 is on the screen: points off it are
+// skipped, so the home page's shorter box passes too (harmless: tapping it
+// leads to the search page anyway), and an unseen SEARCH button is assumed.
 std::atomic<int> g_search_probe{0};  // 0 idle, 1 asked, else 2 + LooksLikeSearchPage()
 
 int LooksLikeSearchPage() {  // 0 no, 1 search page, 3 with its SEARCH button
-  RootTransform t = {1, 0, 0};
+  RootTransform t = {1, 0, 0, 0};
   AppliedRootTransform(&t);
+  float m[6];
+  RootTransformMatrix(t, m);
   float k = LayoutWidth() / 1365.f;  // page px per design px
+  auto panel = [&](float x, float y, int* sx, int* sy) {
+    x *= k, y *= k;
+    *sx = static_cast<int>(m[0] * x + m[1] * y + m[2]), *sy = static_cast<int>(m[3] * x + m[4] * y + m[5]);
+    return *sx >= 0 && *sy >= 0 && *sx < g.w && *sy < g.h;
+  };
+  auto seen = [&](float x, float y) { int sx, sy; return panel(x, y, &sx, &sy); };
   auto read = [&](float x, float y, uint8_t* out) {
-    int sx = static_cast<int>((x * k) * t.s + t.ox), sy = static_cast<int>((y * k) * t.s + t.oy);
-    if (sx < 0 || sy < 0 || sx >= g.w || sy >= g.h) return false;
+    int sx, sy;
+    if (!panel(x, y, &sx, &sy)) return false;
     r_gl.glReadPixels(sx, g.h - 1 - sy, 1, 1, 0x1908 /* GL_RGBA */, 0x1401 /* GL_UNSIGNED_BYTE */, out);
     return true;
   };
@@ -318,17 +343,18 @@ int LooksLikeSearchPage() {  // 0 no, 1 search page, 3 with its SEARCH button
     return d;
   };
   uint8_t box[4], gap[4], c[4];
-  if (!read(300, 54, box) || !read(600, 110, gap)) return false;
+  if (!read(300, 54, box) || !read(seen(600, 110) ? 600 : 300, 110, gap)) return false;
   if (diff(box, gap) < 16) return false;  // no bar there
   if (std::abs(int(box[0]) - int(box[1])) > 10 || std::abs(int(box[1]) - int(box[2])) > 10) return false;  // not grey
   for (float y : {54.f, 91.f})
-    for (float x : {300.f, 600.f, 700.f, 780.f, 850.f})
-      if (!read(x, y, c) || diff(c, box) > 8) return false;
+    for (float x : {300.f, 450.f, 600.f, 700.f, 780.f, 850.f})
+      if (seen(x, y) && (!read(x, y, c) || diff(c, box) > 8)) return false;
   for (float x : {300.f, 850.f})
-    if (!read(x, 110, c) || diff(c, gap) > 8) return false;
+    if (seen(x, 110) && (!read(x, 110, c) || diff(c, gap) > 8)) return false;
   // The letter grid's SEARCH button (both layouts): x 728..820, y 312..350,
   // grey or (focused) white, with background around it.
   uint8_t btn[4];
+  if (!seen(736, 316) && !seen(812, 344)) return 3;
   if (!read(736, 316, btn) || diff(btn, gap) < 16) return 1;
   for (auto xy : {std::make_pair(812.f, 316.f), std::make_pair(736.f, 344.f), std::make_pair(812.f, 344.f)})
     if (!read(xy.first, xy.second, c) || diff(c, btn) > 8) return 1;
@@ -402,7 +428,7 @@ SbEglBoolean ShimSwapBuffers(SbEglDisplay dpy, SbEglSurface s) {
       }
     }
   }
-  OverlayDraw(g.w, g.h);  // on-screen remote, over Cobalt's frame
+  OverlayDraw(g.w, g.h, ScreenRotation());  // on-screen remote, over Cobalt's frame
   if (WantGrab(n)) GrabFrame(n);  // what the user sees
   SDL_GL_SwapBuffers();
   if (lat_at && lat_frames) {
@@ -961,48 +987,162 @@ void DisplayShutdown() {
 long DisplaySwapCount() { return g_swaps; }
 const SbGlesInterface* RealGles() { return &r_gl; }
 bool GlContextCurrent() { return r_egl.eglGetCurrentContext && r_egl.eglGetCurrentContext() != nullptr; }
-int DisplayWidth() { return g.w; }
+// YouTube's TV page is always 16:9: laid out in an upright 768x1024 window
+// it draws a 768x432 band and leaves the rest black (tried on the Go). So
+// the page keeps its landscape layout in every orientation.
 int LayoutWidth() { return g_cfg.ui_fit == "crop" ? (g.h * 16 + 8) / 9 : g.w; }
+int LayoutHeight() { return g.h; }
 
-// Page -> screen transform (screen = s * page + offset), crop mode only:
-//  - full-screen video, or the user's widescreen choice: the whole 16:9 page
-//    scaled down to the screen width, with bars above and below;
-//  - otherwise the crop, zoomed slightly (crop_zoom) and shifted up/left so
-//    YouTube's left menu and the account icon sit near the screen's corner.
+// ---------------------------------------------------------------- rotation
+// The PDK hands a full-screen app the panel in its native landscape and never
+// turns it: the app follows the device itself. The PDL orientation sensor
+// (webOS 3) says which edge is down; the picture is then turned by quarter
+// turns: Cobalt's page through its root transform (one matrix, no extra
+// pass), the remote and popups in their own shaders, touches back the other
+// way. YouTube's TV page stays 16:9: upright, it is fitted to the width.
+// webOS is told too (PDL_SetOrientation), so its keyboard and banners turn.
+namespace {
+std::atomic<int> g_rot{0};          // quarter turns, screen -> panel
+std::atomic<int> g_rot_forced{-1};  // debug override
+int g_rot_sensor = 0;               // render thread: what the sensor last said
+}  // namespace
+
+int ScreenRotation() { return g_rot; }
+int DisplayWidth() { return g_rot & 1 ? g.h : g.w; }
+int DisplayHeight() { return g_rot & 1 ? g.w : g.h; }
+
+// rot 1 = a quarter turn clockwise: the screen's top edge is the panel's right.
+void ScreenToPanel(int rot, float x, float y, float* px, float* py) {
+  switch (rot & 3) {
+    case 0: *px = x; *py = y; break;
+    case 1: *px = g.w - y; *py = x; break;
+    case 2: *px = g.w - x; *py = g.h - y; break;
+    default: *px = y; *py = g.h - x; break;
+  }
+}
+void PanelToScreen(int rot, float px, float py, float* x, float* y) {
+  switch (rot & 3) {
+    case 0: *x = px; *y = py; break;
+    case 1: *x = py; *y = g.w - px; break;
+    case 2: *x = g.w - px; *y = g.h - py; break;
+    default: *x = g.h - py; *y = px; break;
+  }
+}
+
+void ForceRotation(int rot) {
+  g_rot_forced = rot < 0 ? -1 : rot & 3;
+  PLOG("display: rotation %s", rot < 0 ? "follows the sensor" : "forced");
+}
+
+void OrientationPoll() {
+  using EnableFn = PDL_Err (*)(PDL_SensorType, PDL_bool);
+  using PollFn = PDL_Err (*)(PDL_SensorType, PDL_SensorEvent*);
+  using SetFn = PDL_Err (*)(PDL_Orientation);
+  static PollFn poll = nullptr;
+  static SetFn set_orientation = nullptr;
+  static bool tried = false;
+  if (!tried) {  // looked up, not linked: older libpdl builds lack the sensor calls
+    tried = true;
+    if (g_cfg.rotate) {
+      auto enable = reinterpret_cast<EnableFn>(RealDlsym()(RTLD_DEFAULT, "PDL_EnableSensor"));
+      poll = reinterpret_cast<PollFn>(RealDlsym()(RTLD_DEFAULT, "PDL_PollSensor"));
+      set_orientation = reinterpret_cast<SetFn>(RealDlsym()(RTLD_DEFAULT, "PDL_SetOrientation"));
+      PDL_Err e = enable && poll ? enable(PDL_SENSOR_ORIENTATION, PDL_TRUE) : PDL_ECONNECTION;
+      PLOG("display: orientation sensor %s (%d)", e == PDL_NOERROR ? "on" : "unavailable", (int)e);
+      if (e != PDL_NOERROR) poll = nullptr;
+    }
+  }
+  PDL_SensorEvent ev;
+  for (int i = 0; poll && i < 8 && poll(PDL_SENSOR_ORIENTATION, &ev) == PDL_NOERROR && ev.type != PDL_SENSOR_NONE;
+       i++) {
+    // Which edge is down; face up/down and unknown keep the last one.
+    int o = ev.orientation.orientation, r = -1;
+    switch (o) {
+      case PDL_SENSOR_ORIENTATION_NORMAL: r = g_cfg.rot_normal; break;
+      // (on the TouchPad Go, left side down = a quarter turn clockwise)
+      case PDL_SENSOR_ORIENTATION_LEFT_SIDE_DOWN: r = g_cfg.rot_normal + 1; break;
+      case PDL_SENSOR_ORIENTATION_UP_SIDE_DOWN: r = g_cfg.rot_normal + 2; break;
+      case PDL_SENSOR_ORIENTATION_RIGHT_SIDE_DOWN: r = g_cfg.rot_normal + 3; break;
+      default: break;
+    }
+    PLOG("display: orientation sensor says %d%s", o, r < 0 ? " (kept)" : "");
+    if (r >= 0) g_rot_sensor = r & 3;
+  }
+  int want = g_rot_forced >= 0 ? g_rot_forced.load() : g_rot_sensor;
+  if (want == g_rot) return;
+  g_rot = want;
+  PLOG("display: screen turned: rotation %d (%dx%d)", want, DisplayWidth(), DisplayHeight());
+  if (set_orientation) {
+    // PDL_ORIENTATION_n: the system's keyboard and banners, n quarter turns
+    // from the panel's native landscape (see rot_pdl in config.cc).
+    // PDL counts its quarter turns the other way round (the Go showed the
+    // keyboard upside down in portrait with the same number).
+    int pdl = (4 - want + g_cfg.rot_pdl) & 3;
+    PDL_Err e = set_orientation(static_cast<PDL_Orientation>(pdl));
+    PLOG("display: PDL_SetOrientation(%d) = %d", pdl, (int)e);
+  }
+  g_last_input_us = NowUs();  // frames soon, so the turn shows
+}
+
+// Page -> screen transform (screen = s * page + offset), the same rules in
+// both orientations:
+//  - full-screen video, the user's widescreen choice, or ui_fit=letterbox
+//    held upright: the whole 16:9 page fitted to the screen width, with bars
+//    above and below;
+//  - crop mode otherwise: the page fills the screen's height, zoomed a little
+//    more (crop_zoom) and shifted up/left so YouTube's left menu and the
+//    account icon sit near the screen's corner; the right side falls off.
+//    Upright that leaves about 40% of the page's width, but YouTube keeps
+//    the focused tile at the left of each row, so it stays in view.
+// Then turned onto the panel by the rotation.
 // (Formerly held off during start-up to dodge a doubled transform; the real
 // cause was the browser thread's query, see extensions.cc.)
 constexpr long kTransformAfterSwaps = 0;
 bool TransformAllowed() { return g_swaps >= kTransformAfterSwaps; }
 
 bool WantedRootTransform(RootTransform* t) {
-  if (LayoutWidth() == g.w || !TransformAllowed()) return false;
-  if (PlayerVideoActive() || OverlayWidescreen()) {
-    t->s = static_cast<float>(g.w) / LayoutWidth();
-    t->ox = 0;
-    t->oy = (g.h - g.h * t->s) / 2;
-    return true;
+  *t = {1, 0, 0, g_rot};
+  if (!TransformAllowed()) return false;
+  float sw = DisplayWidth(), sh = DisplayHeight(), pw = LayoutWidth(), ph = LayoutHeight();
+  bool crop = LayoutWidth() != g.w && !PlayerVideoActive() && !OverlayWidescreen();
+  if (crop) {
+    float k = sh / ph;  // fill the height: 1 in landscape
+    t->s = (g_cfg.crop_zoom > 1.f ? g_cfg.crop_zoom : 1.f) * k;
+    t->ox = -g_cfg.crop_left * k;
+    t->oy = sh - ph * t->s;  // the page's bottom edge stays on the screen's
+  } else if ((t->rot & 1) || LayoutWidth() != g.w) {
+    t->s = sw / pw;
+    t->oy = (sh - ph * t->s) / 2;
   }
-  if (g_cfg.crop_zoom <= 1.f && g_cfg.crop_left <= 0) return false;
-  t->s = g_cfg.crop_zoom > 1.f ? g_cfg.crop_zoom : 1.f;
-  t->ox = -g_cfg.crop_left;
-  t->oy = g.h - g.h * t->s;  // the page's bottom edge stays on the screen's
-  return true;
+  return t->rot != 0 || t->s != 1 || t->ox != 0 || t->oy != 0;
+}
+
+void RootTransformMatrix(const RootTransform& t, float m[6]) {
+  // screen (x, y) = (s px + ox, s py + oy), then ScreenToPanel
+  float s = t.s;
+  switch (t.rot & 3) {
+    case 0: m[0] = s, m[1] = 0, m[2] = t.ox, m[3] = 0, m[4] = s, m[5] = t.oy; break;
+    case 1: m[0] = 0, m[1] = -s, m[2] = g.w - t.oy, m[3] = s, m[4] = 0, m[5] = t.ox; break;
+    case 2: m[0] = -s, m[1] = 0, m[2] = g.w - t.ox, m[3] = 0, m[4] = -s, m[5] = g.h - t.oy; break;
+    default: m[0] = 0, m[1] = s, m[2] = t.oy, m[3] = -s, m[4] = 0, m[5] = g.h - t.ox; break;
+  }
 }
 
 // What Cobalt was last told by RenderRootTransform. Cobalt asks only now and
 // then (not every frame), so the bars and touch mapping follow this, not the
 // current video state.
 pthread_mutex_t g_xf_mu = PTHREAD_MUTEX_INITIALIZER;
-RootTransform g_applied = {1, 0, 0};
+RootTransform g_applied = {1, 0, 0, 0};
 bool g_applied_on = false;
 void NoteRootTransform(bool on, const RootTransform& t) {
   pthread_mutex_lock(&g_xf_mu);
-  bool changed = on != g_applied_on || (on && (t.s != g_applied.s || t.ox != g_applied.ox || t.oy != g_applied.oy));
+  bool changed = on != g_applied_on ||
+                 (on && (t.s != g_applied.s || t.ox != g_applied.ox || t.oy != g_applied.oy || t.rot != g_applied.rot));
   g_applied_on = on;
   if (on) g_applied = t;
   pthread_mutex_unlock(&g_xf_mu);
   if (changed) {
-    if (on) PLOG("display: page transform scale %.3f offset %.1f,%.1f (swap %ld)", t.s, t.ox, t.oy, (long)g_swaps);
+    if (on) PLOG("display: page transform scale %.3f offset %.1f,%.1f rotation %d (swap %ld)", t.s, t.ox, t.oy, t.rot, (long)g_swaps);
     else PLOG("display: page transform off (swap %ld)", (long)g_swaps);
   }
 }
@@ -1037,7 +1177,6 @@ int SearchPageAnswer() {
   g_search_probe = 0;
   return v - 2;
 }
-int DisplayHeight() { return g.h; }
 SbWindow CurrentWindow() { return g_window.magic ? &g_window : kSbWindowInvalid; }
 
 // ---------------------------------------------------------------- Starboard API
@@ -1072,7 +1211,7 @@ bool SbWindowDestroy(SbWindow window) {
 bool SbWindowGetSize(SbWindow window, SbWindowSize* size) {
   if (window != &g_window || !size) return false;
   size->width = LayoutWidth();
-  size->height = g.h;
+  size->height = LayoutHeight();
   size->video_pixel_ratio = 1.f;
   return true;
 }

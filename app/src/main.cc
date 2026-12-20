@@ -258,8 +258,8 @@ int main(int argc, char** argv) {
   // Crop mode: lay the page out at full screen height in 16:9 (1365x768); the
   // window reports the same size, so it is drawn 1:1 and the right edge falls
   // off the screen.
-  if (LayoutWidth() != DisplayWidth())
-    args.push_back("--viewport=" + std::to_string(LayoutWidth()) + "x" + std::to_string(DisplayHeight()));
+  if (g_cfg.ui_fit == "crop")
+    args.push_back("--viewport=" + std::to_string(LayoutWidth()) + "x" + std::to_string(LayoutHeight()));
   for (auto& a : ReadArgs(data + "/cobalt_args.txt")) args.push_back(a);
   std::vector<char*> cargs;
   for (auto& a : args) {

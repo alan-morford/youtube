@@ -27,8 +27,9 @@ struct OverlayHit {
   OverlayKey key;
 };
 
-// Render thread, just before the swap: draws the remote over the frame.
-void OverlayDraw(int screen_w, int screen_h);
+// Render thread, just before the swap: draws the remote over the frame, on
+// a panel_w x panel_h surface turned |rot| quarter turns (ScreenRotation).
+void OverlayDraw(int panel_w, int panel_h, int rot);
 // Main thread: what a touch at screen (x,y) lands on.
 OverlayHit OverlayHitTest(float x, float y);
 void OverlaySetPressed(OverlayKey k);
@@ -44,3 +45,4 @@ bool OverlayWidescreen();
 void OverlaySetPopup(const std::vector<uint8_t>* rgba, int w, int h, int x, int y, const std::vector<uint8_t>* notes,
                      int nw, int nh, int vx, int vy, int vh);
 void OverlaySetPopupScroll(int px);
+void OverlayMovePopup(int x, int y);  // the screen turned

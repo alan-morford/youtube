@@ -74,9 +74,11 @@ bool RenderRootTransform(float* m00, float* m01, float* m02, float* m10, float* 
   bool on = WantedRootTransform(&t);
   NoteRootTransform(on, t);
   if (!on) return false;
-  *m00 = t.s; *m01 = 0;   *m02 = t.ox;
-  *m10 = 0;   *m11 = t.s; *m12 = t.oy;
-  *m20 = 0;  *m21 = 0; *m22 = 1;
+  float m[6];
+  RootTransformMatrix(t, m);  // scale, shift, and the screen's rotation
+  *m00 = m[0]; *m01 = m[1]; *m02 = m[2];
+  *m10 = m[3]; *m11 = m[4]; *m12 = m[5];
+  *m20 = 0;    *m21 = 0;    *m22 = 1;
   return true;
 }
 void ReportFullyDrawn() { PLOG("graphics: Cobalt reports the page fully drawn"); }

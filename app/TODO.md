@@ -1,6 +1,6 @@
 # YouTube for the HP TouchPad: status and to-do
 
-*Updated 5 Dec 2026 · current release: v1.0.1*
+*Updated 20 Dec 2026 · current release: v1.0.2*
 
 ## Working on the device
 - **Runtime:** Google's Cobalt Evergreen 25.lts.60 (arm-softfp, Starboard 15),
@@ -13,7 +13,14 @@
   used as the master clock. Shorts and live streams play too. A video YouTube
   offers only with DRM gets a plain-words notice (media.cc).
 - **Screen:** widescreen (the whole 16:9 page, letterboxed) or crop (zoom 1.06
-  with the left menu kept in view). The screen times out as usual except while a
+  with the left menu kept in view).
+- **Rotation:** the app follows the device (PDL orientation sensor) in all four
+  directions; the page, video, remote, popups and touches turn with it, and
+  webOS's keyboard is turned too (PDL_SetOrientation, counted the other way
+  round). YouTube's TV page is always 16:9 (laid out upright it draws a
+  768x432 band), so upright, widescreen and video fit it to the width, and
+  crop fills the height with the left menu in the corner (~40% of the page's
+  width; the focused tile stays at the left). Verified on the TouchPad and the TouchPad Go. The screen times out as usual except while a
   video plays: webOS never dims a full-screen PDK app by default, so the app
   turns the timeout back on at its first frame and blocks it only while video
   frames move (released 10 s after they stop; window_gl.cc).

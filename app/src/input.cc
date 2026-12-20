@@ -218,7 +218,7 @@ void RemoteTick() {  // auto-repeat held D-pad directions
 // (letterbox, widescreen, crop zoom), so taps are mapped back.
 void ToPage(float* x, float* y) {
   RootTransform t;
-  if (AppliedRootTransform(&t)) {
+  if (AppliedRootTransform(&t)) {  // (screen px: the rotation is already undone)
     *x = (*x - t.ox) / t.s;
     *y = (*y - t.oy) / t.s;
   }
@@ -456,6 +456,7 @@ void InputCollect() {
   int64_t now = NowUs();
   if (g_last_collect && now - g_last_collect > g_max_gap) g_max_gap = now - g_last_collect;
   g_last_collect = now;
+  OrientationPoll();
   OskApplyKeyboard();
   ScreenTimeoutApply();
   if (any) EventsWake();
@@ -478,6 +479,7 @@ int InputMaxGapMs() {
 //   touch X Y     (a finger tap at screen px, through the popup and remote)
 //   notice        (shows the "needs DRM" notice)
 //   drmask        (asks H.264 with a key system, as YouTube does for a DRM-only video)
+//   rotate N|auto (turns the screen N quarter turns, or back to following the sensor)
 // (grab saves the next rendered frame as <data>/frame-<n>.ppm)
 namespace {
 std::vector<std::string> g_script;
@@ -586,6 +588,10 @@ void ScriptTick() {
     } else if (!strcmp(cmd, "card")) {  // card off|on: simulate minimizing / reopening
       CardStateChanged(strcmp(arg, "off") != 0);
       g_script_next = now + 300000;
+    } else if (!strcmp(cmd, "rotate")) {
+      ForceRotation(strcmp(arg, "auto") ? atoi(arg) : -1);
+      g_last_input_us = now;
+      g_script_next = now + 300000;
     } else if (!strcmp(cmd, "wait")) {
       g_script_next = now + int64_t(atoi(arg)) * 1000;
     } else if (!strcmp(cmd, "grab")) {
@@ -596,8 +602,28 @@ void ScriptTick() {
 }
 }  // namespace
 
+// The screen turned (OrientationPoll, render thread): the page is laid out
+// again with the new transform, the popup re-centered, and a gesture in
+// progress dropped (its coordinates were the old way round).
+void RotationTick() {
+  static int last = 0;
+  int r = ScreenRotation();
+  if (r == last) return;
+  last = r;
+  for (auto& f : g_remote) f.active = false;
+  OverlaySetPressed(kOverlayNone);
+  for (bool& f : g_popup_finger) f = false;
+  t = {};
+  UpdaterReposition();
+  RequestPageTransformUpdate();
+}
+
+// SDL reports touches in panel px; everything else works in screen px.
+void ToScreen(float* x, float* y) { PanelToScreen(ScreenRotation(), *x, *y, x, y); }
+
 bool InputPump() {
   if (!UpdaterPump()) return false;
+  RotationTick();
   MediaNoticeTick();
   ScriptTick();
   RemoteTick();
@@ -611,10 +637,14 @@ bool InputPump() {
   events.swap(g_queue);
   pthread_mutex_unlock(&g_q_mu);
   for (const SDL_Event& e : events) {
+    float x = 0, y = 0;
+    if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) x = e.button.x, y = e.button.y;
+    if (e.type == SDL_MOUSEMOTION) x = e.motion.x, y = e.motion.y;
+    ToScreen(&x, &y);
     switch (e.type) {
-      case SDL_MOUSEBUTTONDOWN: TouchDown(e.button.which, e.button.x, e.button.y); break;
-      case SDL_MOUSEBUTTONUP: TouchUp(e.button.which, e.button.x, e.button.y); break;
-      case SDL_MOUSEMOTION: if (e.motion.state) TouchMove(e.motion.which, e.motion.x, e.motion.y); break;
+      case SDL_MOUSEBUTTONDOWN: TouchDown(e.button.which, x, y); break;
+      case SDL_MOUSEBUTTONUP: TouchUp(e.button.which, x, y); break;
+      case SDL_MOUSEMOTION: if (e.motion.state) TouchMove(e.motion.which, x, y); break;
       case SDL_KEYDOWN: case SDL_KEYUP: Key(e.key); break;
       case SDL_ACTIVEEVENT:
         PLOG("input: active event gain=%d state=0x%x", e.active.gain, e.active.state);

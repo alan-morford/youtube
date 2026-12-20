@@ -546,6 +546,7 @@ Popup g_ready;                 // composed, waiting to be shown (under g_mu)
 std::string g_ipk_url;         // under g_mu
 std::atomic<bool> g_have{false}, g_visible{false};
 int g_x0 = 0, g_y0 = 0;        // screen position of the shown popup (main thread)
+int g_w = 0, g_h = 0;          // its size (main thread)
 Popup g_shown;                 // main thread
 int g_pressed = 0;             // 1 later, 2 update (main thread)
 // Scrolling the notes (main thread): a drag anywhere on the popup.
@@ -556,6 +557,17 @@ bool g_dragging = false;
 constexpr float kDragSlop = 12;  // px before a touch is a drag rather than a press
 int64_t g_quit_at = 0;         // main thread
 bool g_notice = false;         // the shown popup is a notice, not the update (main thread)
+
+// Screen px, centered: the overlay draws over Cobalt's finished frame and
+// touches reach it before any page mapping, so the crop zoom and widescreen
+// modes don't move it. A notice sits left of center in landscape, so
+// YouTube's own error panel (on the right) stays readable.
+void PlacePopup(int w, int h, bool notice) {
+  g_w = w, g_h = h;
+  int sw = DisplayWidth(), sh = DisplayHeight();
+  g_x0 = notice && sw > sh ? std::max(16, (sw * 5 / 8 - w) / 2) : (sw - w) / 2;
+  g_y0 = (sh - h) / 2;
+}
 
 std::string LocalVersion() {
   char v[64] = "";
@@ -681,11 +693,7 @@ bool UpdaterPump() {
     g_have = false;
     if (!p.canvas || !p.notes) return true;
     g_shown = p;
-    // Screen px, centered: the overlay draws over Cobalt's finished frame
-    // and touches reach it before any page mapping, so the crop zoom and
-    // widescreen modes don't move it.
-    g_x0 = (DisplayWidth() - p.canvas->w) / 2;
-    g_y0 = (DisplayHeight() - p.canvas->h) / 2;
+    PlacePopup(p.canvas->w, p.canvas->h, false);
     int view_h = p.view[3] - p.view[1];
     g_scroll = 0;
     g_scroll_max = std::max(0, p.notes->h - view_h);
@@ -759,6 +767,14 @@ void UpdaterDismiss() {
 
 bool NoticeVisible() { return g_visible && g_notice; }
 
+void UpdaterReposition() {
+  if (!g_visible) return;
+  PlacePopup(g_w, g_h, g_notice);
+  OverlayMovePopup(g_x0, g_y0);
+  g_pressed = 0;
+  g_dragging = false;
+}
+
 // Main thread: a message in the popup's style, left of center so YouTube's
 // own error panel (on the right) stays readable. Not over the update popup.
 void NoticeShow(const char* title, const char* text) {
@@ -766,8 +782,7 @@ void NoticeShow(const char* title, const char* text) {
   Popup p;
   if (!ComposeNotice(title, text, &p)) return;
   g_shown = p;
-  g_x0 = std::max(16, (DisplayWidth() * 5 / 8 - p.canvas->w) / 2);
-  g_y0 = (DisplayHeight() - p.canvas->h) / 2;
+  PlacePopup(p.canvas->w, p.canvas->h, true);
   g_scroll = g_scroll_max = 0;
   OskHide();
   OverlaySetPopup(&p.canvas->px, p.canvas->w, p.canvas->h, g_x0, g_y0, &p.notes->px, 1, 1, 0, 0, 0);

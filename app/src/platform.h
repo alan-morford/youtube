@@ -64,6 +64,13 @@ struct PlatformConfig {
   std::string ui_fit = "crop";
   float crop_zoom = 1.06f;  // crop mode: zoom and left shift that put YouTube's
   float crop_left = 28.f;   // menu and account icon near the top-left corner
+  // Rotation (window_gl.cc): follow the device. The sensor's "normal" is
+  // rot_normal quarter turns from the panel's landscape (TouchPad 1, Go 0,
+  // set in config.cc); PDL_SetOrientation's
+  // 0 is rot_pdl quarter turns off ours.
+  bool rotate = true;
+  int rot_normal = 0;
+  int rot_pdl = 0;
   int thread_nice = 5;  // Cobalt's threads yield to webOS services (novacom!)  // S4: 360p30 decodes at 2.2x realtime, 480p barely
 };
 extern PlatformConfig g_cfg;
@@ -94,13 +101,27 @@ void DisplayShutdown();
 struct SbGlesInterface;
 const SbGlesInterface* RealGles();  // the device's GLES2, unwrapped
 bool GlContextCurrent();            // a GL context is current on this thread
+// The screen as the user holds it: "screen px" everywhere (touches, the
+// remote, popups) are in this upright frame, DisplayWidth() x DisplayHeight()
+// (768x1024 in portrait). The GL surface itself never turns: ScreenRotation()
+// quarter turns map screen px onto it (ScreenToPanel).
 int DisplayWidth();
+int DisplayHeight();
+int ScreenRotation();   // 0..3; odd = portrait
+void ScreenToPanel(int rot, float x, float y, float* px, float* py);
+void PanelToScreen(int rot, float px, float py, float* x, float* y);
+void OrientationPoll();  // render thread, every frame: the PDL orientation sensor
+void ForceRotation(int rot);  // debug (inject "rotate N"); -1 = follow the sensor
 int LayoutWidth();      // width Cobalt lays the page out at (crop: 1365)
-// Full-screen video: the page is drawn scaled by |scale| at y offset |y|.
-struct RootTransform { float s, ox, oy; };  // screen = s * page + (ox, oy)
+int LayoutHeight();     // its height (the panel's: 768)
+// Page -> screen px: scaled by s, shifted by (ox, oy), then turned onto the
+// panel by rot (see RootTransformMatrix).
+struct RootTransform { float s, ox, oy; int rot; };  // screen = s * page + (ox, oy)
 bool WantedRootTransform(RootTransform* t);   // false = identity
 void NoteRootTransform(bool on, const RootTransform& t);  // what Cobalt was told
 bool AppliedRootTransform(RootTransform* t);
+// page -> panel px: panel = (m[0] x + m[1] y + m[2], m[3] x + m[4] y + m[5])
+void RootTransformMatrix(const RootTransform& t, float m[6]);
 void RequestPageTransformUpdate();  // main thread
 // Is YouTube's search page showing? (input.cc asks on search-box taps and
 // on Enter from the webOS keyboard.) Ask, then poll: -1 until the next frame
@@ -118,6 +139,7 @@ bool UpdaterVisible();
 void UpdaterTouch(bool down, float x, float y);  // screen px, while visible
 void UpdaterTouchMove(float y);                   // finger 0 dragging: scrolls the notes
 void UpdaterDismiss();
+void UpdaterReposition();  // the screen turned: re-center the popup
 // updater.cc: a message panel with an OK button, in the update popup's style
 // (main thread). Touches and Back/Enter go to it while it is up.
 void NoticeShow(const char* title, const char* text);
@@ -136,7 +158,6 @@ bool PlayerIsPlaying();    // player.cc: some player has playback rate > 0
 bool PlayerFramesMoving(); // player.cc: playing, and a new frame shown in the last 3 s
 void ScreenTimeoutApply(); // window_gl.cc: render thread, every frame
 long DisplaySwapCount();
-int DisplayHeight();
 SbWindow CurrentWindow();  // null until Cobalt calls SbWindowCreate
 
 // ---------------------------------------------------------------- input

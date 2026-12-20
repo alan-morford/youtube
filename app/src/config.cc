@@ -16,6 +16,8 @@
 //   ui_fit=crop|letterbox               16:9 UI on the 4:3 screen (see platform.h)
 //   crop_zoom=1.06 crop_left=28         crop mode: pull the left menu into the corner
 //   thread_nice=5                       nice value for Cobalt's threads
+//   rotate=1|0                          follow the device's orientation (0: landscape only)
+//   rot_normal=0 rot_pdl=0              sensor / PDL_SetOrientation offsets (quarter turns)
 //   gl_hide_extensions=A,B              GL extensions not to advertise (experiments)
 //   grab_frames=1 grab_full=1           save frames as <data>/frame-<n>.ppm
 //   brand= model= model_year= friendly_name= chipset= platform_name=
@@ -36,13 +38,14 @@ std::string Trim(const std::string& s) {
 
 bool Bool(const std::string& v) { return v == "1" || v == "true" || v == "yes" || v == "on"; }
 
-std::string ReadFirmware() {
+std::string ReadFirmware(std::string* build) {
   FILE* f = fopen("/etc/palm-build-info", "r");
   std::string v;
   char line[256];
   while (f && fgets(line, sizeof line, f)) {
     line[strcspn(line, "\n")] = 0;
     if (!strncmp(line, "PRODUCT_VERSION_STRING=", 23)) v = line + 23;
+    if (!strncmp(line, "BUILDNAME=", 10)) *build = line + 10;  // Nova-HP-Topaz, Nova-HP-Opal
   }
   if (f) fclose(f);
   // "HP webOS 3.0.5" -> "3.0.5"
@@ -61,7 +64,12 @@ void ConfigLoad(const std::string& app_dir, const std::string& data_dir) {
   // FAT /media/internal stalled YouTube's start-up), capped at 32 MB
   // (kSbMaxSystemPathCacheDirectorySize). Uninstalling removes it.
   g_cfg.cache = data_dir + "/cache";
-  g_cfg.firmware = ReadFirmware();
+  std::string build;
+  g_cfg.firmware = ReadFirmware(&build);
+  // The orientation sensor's "normal" is the device's natural way up: the
+  // TouchPad's is portrait (a quarter turn from its landscape panel), the
+  // TouchPad Go's is landscape.
+  if (build.find("Topaz") != std::string::npos) g_cfg.rot_normal = 1;
   if (g_cfg.firmware.empty()) g_cfg.firmware = "3.0.5";
 
   std::string path = data_dir + "/config.txt";
@@ -96,6 +104,9 @@ void ConfigLoad(const std::string& app_dir, const std::string& data_dir) {
     else if (k == "crop_zoom") g_cfg.crop_zoom = strtof(v.c_str(), nullptr);
     else if (k == "crop_left") g_cfg.crop_left = strtof(v.c_str(), nullptr);
     else if (k == "thread_nice") g_cfg.thread_nice = atoi(v.c_str());
+    else if (k == "rotate") g_cfg.rotate = Bool(v);
+    else if (k == "rot_normal") g_cfg.rot_normal = atoi(v.c_str());
+    else if (k == "rot_pdl") g_cfg.rot_pdl = atoi(v.c_str());
     else if (k == "brand") g_cfg.brand = v;
     else if (k == "model") g_cfg.model = v;
     else if (k == "model_year") g_cfg.model_year = v;

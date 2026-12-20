@@ -12,6 +12,8 @@
 // The design is laid out in the reference image's pixels (346x472) and drawn
 // scaled by kScale into the bottom-right of the 1024x768 screen; the page is
 // cropped on the right (ui_fit=crop), so YouTube's left menu stays uncovered.
+// Everything here is in screen px as the user holds the device; the shaders
+// turn it onto the panel (u_rot).
 #include <math.h>
 #include <pthread.h>
 #include <string.h>
@@ -33,8 +35,16 @@ constexpr float kScale = 0.76f;
 constexpr float kDesignW = 346, kDesignH = 472;
 constexpr float kTop = -40;  // header strip above the touchpad: the hide arrow
 constexpr float kMargin = 10;  // screen px from the right/bottom edges
-constexpr float kOriginX = 1024 - kMargin - kDesignW * kScale;
-constexpr float kOriginY = 768 - kMargin - (kDesignH - kTop) * kScale;  // screen y of design kTop
+// Where the remote goes on a W x H screen (each thread sets its own: the
+// render thread draws, the main thread hit-tests).
+thread_local float kOriginX = 0, kOriginY = 0;  // screen px of design (0, kTop)
+thread_local float kShowX = 980, kShowY = 724;  // show button center
+void Layout(float w, float h) {
+  kOriginX = w - kMargin - kDesignW * kScale;
+  kOriginY = h - kMargin - (kDesignH - kTop) * kScale;
+  kShowX = w - 44;
+  kShowY = h - 44;
+}
 float X(float x) { return kOriginX + x * kScale; }
 float Y(float y) { return kOriginY + (y - kTop) * kScale; }
 float S(float v) { return v * kScale; }
@@ -55,7 +65,7 @@ const Button kMedia[] = {
 };
 constexpr float kHideX = 173, kHideY = -18;  // the hide arrow (design px)
 
-constexpr float kShowX = 980, kShowY = 724, kShowR = 30;  // show button (screen px)
+constexpr float kShowR = 30;  // show button radius (screen px)
 
 // First run (no remote.txt yet): remote minimized, and the whole page shown,
 // so sign-in's QR code and the account buttons on the right are visible.
@@ -90,7 +100,15 @@ void SaveState() {
 // edges are anti-aliased: the GPU has no multisampling here.
 const SbGlesInterface* gl;
 uint32_t g_prog = 0;
-int32_t g_loc_color = -1, g_loc_screen = -1, g_loc_center = -1, g_loc_shape = -1, g_loc_shape2 = -1, g_loc_ext = -1;
+int32_t g_loc_color = -1, g_loc_screen = -1, g_loc_center = -1, g_loc_shape = -1, g_loc_shape2 = -1, g_loc_ext = -1,
+        g_loc_rot = -1;
+// Screen -> panel in clip space, (x', y') = (r0 x + r1 y, r2 x + r3 y), for
+// ScreenToPanel's quarter turns (clip y points up).
+float g_rot_m[4] = {1, 0, 0, 1};
+void Rotation(int rot) {
+  static const float kM[4][4] = {{1, 0, 0, 1}, {0, 1, -1, 0}, {-1, 0, 0, -1}, {0, -1, 1, 0}};
+  memcpy(g_rot_m, kM[rot & 3], sizeof g_rot_m);
+}
 float g_color[4] = {1, 1, 1, 1};
 
 uint32_t Compile(uint32_t type, const char* src) {
@@ -112,9 +130,12 @@ bool InitProgram() {
   const char* vs =
       // The quad-local position travels as 0..1 (v_uv): negative varyings
       // came out clamped to 0 on the Adreno 220, cutting every shape in half.
-      "attribute vec2 a_pos; uniform vec2 u_screen; uniform vec2 u_center; uniform vec2 u_ext; varying vec2 v_uv;"
+      // u_rot turns the upright screen onto the panel (see Rotation).
+      "attribute vec2 a_pos; uniform vec2 u_screen; uniform vec2 u_center; uniform vec2 u_ext; uniform vec4 u_rot;"
+      " varying vec2 v_uv;"
       "void main() { v_uv = (a_pos - u_center) / u_ext * 0.5 + 0.5;"
-      " gl_Position = vec4(a_pos.x / u_screen.x * 2.0 - 1.0, 1.0 - a_pos.y / u_screen.y * 2.0, 0.0, 1.0); }";
+      " vec2 n = vec2(a_pos.x / u_screen.x * 2.0 - 1.0, 1.0 - a_pos.y / u_screen.y * 2.0);"
+      " gl_Position = vec4(dot(u_rot.xy, n), dot(u_rot.zw, n), 0.0, 1.0); }";
   // u_shape2: x = kind (0 box, 1 segment, 2 arc), y = outline half width (0 = filled), z = segment half width
   // box: u_shape = (half w, half h, corner radius)   segment: u_shape = (ax, ay, bx, by)
   // arc ("C", open toward +x): u_shape = (radius, half width, gap half angle)
@@ -149,6 +170,7 @@ bool InitProgram() {
   g_loc_shape = gl->glGetUniformLocation(p, "u_shape");
   g_loc_shape2 = gl->glGetUniformLocation(p, "u_shape2");
   g_loc_ext = gl->glGetUniformLocation(p, "u_ext");
+  g_loc_rot = gl->glGetUniformLocation(p, "u_rot");
   return true;
 }
 
@@ -315,14 +337,15 @@ std::atomic<int> g_notes_scroll{0};
 int g_popup_w = 0, g_popup_h = 0, g_popup_x = 0, g_popup_y = 0;
 int g_notes_w = 0, g_notes_h = 0, g_view_x = 0, g_view_y = 0, g_view_h = 0;
 uint32_t g_popup_tex = 0, g_notes_tex = 0, g_tex_prog = 0;  // render thread
-int32_t g_tex_loc_screen = -1, g_tex_loc_rect = -1, g_tex_loc_sampler = -1;
+int32_t g_tex_loc_screen = -1, g_tex_loc_rect = -1, g_tex_loc_sampler = -1, g_tex_loc_rot = -1;
 
 bool InitTexProgram() {
   if (g_tex_prog) return true;
   const char* vs =
-      "attribute vec2 a_pos; uniform vec2 u_screen; uniform vec4 u_rect; varying vec2 v_uv;"
+      "attribute vec2 a_pos; uniform vec2 u_screen; uniform vec4 u_rect; uniform vec4 u_rot; varying vec2 v_uv;"
       "void main() { v_uv = (a_pos - u_rect.xy) / u_rect.zw;"
-      " gl_Position = vec4(a_pos.x / u_screen.x * 2.0 - 1.0, 1.0 - a_pos.y / u_screen.y * 2.0, 0.0, 1.0); }";
+      " vec2 n = vec2(a_pos.x / u_screen.x * 2.0 - 1.0, 1.0 - a_pos.y / u_screen.y * 2.0);"
+      " gl_Position = vec4(dot(u_rot.xy, n), dot(u_rot.zw, n), 0.0, 1.0); }";
   const char* fs =
       "precision mediump float; uniform sampler2D u_tex; varying vec2 v_uv;"
       "void main() { gl_FragColor = texture2D(u_tex, v_uv); }";
@@ -341,6 +364,7 @@ bool InitTexProgram() {
   g_tex_loc_screen = gl->glGetUniformLocation(p, "u_screen");
   g_tex_loc_rect = gl->glGetUniformLocation(p, "u_rect");
   g_tex_loc_sampler = gl->glGetUniformLocation(p, "u_tex");
+  g_tex_loc_rot = gl->glGetUniformLocation(p, "u_rot");
   return true;
 }
 
@@ -359,11 +383,22 @@ void TexQuad(uint32_t tex, int screen_w, int screen_h, float x, float y, float w
   gl->glUniform2f(g_tex_loc_screen, static_cast<float>(screen_w), static_cast<float>(screen_h));
   gl->glUniform4f(g_tex_loc_rect, x, y, w, h);
   gl->glUniform1i(g_tex_loc_sampler, 0);
+  gl->glUniform4f(g_tex_loc_rot, g_rot_m[0], g_rot_m[1], g_rot_m[2], g_rot_m[3]);
   gl->glBindTexture(0x0DE1, tex);
   float v[8] = {x, y, x + w, y, x, y + h, x + w, y + h};
   gl->glVertexAttribPointer(0, 2, 0x1406, 0, 0, v);
   gl->glDrawArrays(0x0005, 0, 4);
   gl->glUseProgram(g_prog);
+}
+
+// glScissor for a screen-px rect: turned onto the panel, y from the bottom.
+int g_rot_now = 0, g_panel_h = 0;
+void ScissorScreen(float x, float y, float w, float h) {
+  float ax, ay, bx, by;
+  ScreenToPanel(g_rot_now, x, y, &ax, &ay);
+  ScreenToPanel(g_rot_now, x + w, y + h, &bx, &by);
+  float x0 = std::min(ax, bx), x1 = std::max(ax, bx), y0 = std::min(ay, by), y1 = std::max(ay, by);
+  gl->glScissor(int(x0 + 0.5f), g_panel_h - int(y1 + 0.5f), int(x1 - x0 + 0.5f), int(y1 - y0 + 0.5f));
 }
 
 void DrawPopup(int screen_w, int screen_h) {
@@ -394,7 +429,7 @@ void DrawPopup(int screen_w, int screen_h) {
     int32_t box[4];
     gl->glGetIntegerv(0x0C10 /* SCISSOR_BOX */, box);
     gl->glEnable(0x0C11 /* SCISSOR_TEST */);
-    gl->glScissor(x + vx, screen_h - (y + vy + vh), nw, vh);
+    ScissorScreen(x + vx, y + vy, nw, vh);
     TexQuad(g_notes_tex, screen_w, screen_h, x + vx, y + vy - scroll, nw, nh);
     gl->glScissor(box[0], box[1], box[2], box[3]);
     gl->glDisable(0x0C11);
@@ -414,16 +449,23 @@ void DrawPopup(int screen_w, int screen_h) {
 
 }  // namespace
 
-void OverlayDraw(int screen_w, int screen_h) {
+void OverlayDraw(int panel_w, int panel_h, int rot) {
   LoadState();
   gl = RealGles();
   if (!InitProgram()) return;
+  // Screen px: the panel as the user holds it.
+  int screen_w = rot & 1 ? panel_h : panel_w, screen_h = rot & 1 ? panel_w : panel_h;
+  Layout(screen_w, screen_h);
+  Rotation(rot);
+  g_rot_now = rot;
+  g_panel_h = panel_h;
   SavedState st;
   Save(&st);
   gl->glBindFramebuffer(0x8D40, 0);
   gl->glUseProgram(g_prog);
   gl->glUniform2f(g_loc_screen, static_cast<float>(screen_w), static_cast<float>(screen_h));
-  gl->glViewport(0, 0, screen_w, screen_h);
+  gl->glUniform4f(g_loc_rot, g_rot_m[0], g_rot_m[1], g_rot_m[2], g_rot_m[3]);
+  gl->glViewport(0, 0, panel_w, panel_h);
   gl->glBindBuffer(0x8892, 0);
   gl->glEnableVertexAttribArray(0);
   gl->glEnable(0x0BE2);
@@ -509,8 +551,15 @@ void OverlaySetPopup(const std::vector<uint8_t>* rgba, int w, int h, int x, int 
 
 void OverlaySetPopupScroll(int px) { g_notes_scroll = px; }
 
+void OverlayMovePopup(int x, int y) {
+  pthread_mutex_lock(&g_popup_mu);
+  g_popup_x = x, g_popup_y = y;
+  pthread_mutex_unlock(&g_popup_mu);
+}
+
 OverlayHit OverlayHitTest(float x, float y) {
   LoadState();
+  Layout(DisplayWidth(), DisplayHeight());
   float dx, dy;
   if (!g_visible) {
     dx = x - kShowX;
