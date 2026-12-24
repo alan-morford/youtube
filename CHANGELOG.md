@@ -1,10 +1,9 @@
 # Changelog
 
 ## 1.0.3 (2026-12-24)
-- New music button on the remote: turn the screen off with the power button and
-  the video's sound keeps playing. The setting is remembered
-- The remote's bottom row now has five evenly spaced buttons, with play/pause in
-  the center
+- Listen with the screen off: while a video plays, tap the new music note button
+  on the remote so it lights up, then press the power button. The screen turns
+  off and the sound keeps playing. Tap the note again to turn this off
 
 ## 1.0.2 (2026-12-20)
 - The app now rotates with the device, in portrait and landscape
