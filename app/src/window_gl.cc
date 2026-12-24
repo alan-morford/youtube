@@ -971,7 +971,9 @@ int64_t g_moving_us = 0;  // last time frames were moving
 void ScreenTimeoutApply() {
   int64_t now = NowUs();
   if (PlayerFramesMoving()) g_moving_us = now;
-  bool want = g_moving_us && now - g_moving_us < 10000000;
+  // Not while music mode plays on behind a dark screen: a wake to the lock
+  // screen would then never time out again.
+  bool want = !MusicPlayingOn() && g_moving_us && now - g_moving_us < 10000000;
   if (want == g_timeout_blocked) return;
   g_timeout_blocked = want;
   PDL_Err r = PDL_ScreenTimeoutEnable(want ? PDL_FALSE : PDL_TRUE);

@@ -3,7 +3,7 @@
 // Styled after the phone remote the user picked (remote.png in the repo
 // root): a dark panel with a large touchpad (chevrons at its edges, a light
 // OK button in the middle), Back and widescreen pills under it, and a media row
-// (previous video, captions, pause/play, next video). A down arrow on top of
+// (previous video, captions, pause/play, music mode, next video). A down arrow on top of
 // the remote hides it; a remote button in the bottom-right corner, shown only
 // while the remote is hidden, brings it back (remembered in <data>/remote.txt).
 // While shown, touches on the remote become remote keys; everything else
@@ -58,9 +58,12 @@ constexpr Box kWidePill = {176, 357, 340, 404, 23.5f};
 constexpr float kMediaY = 440;
 struct Button { OverlayKey key; float x, r; bool disc; };
 const Button kMedia[] = {
-    {kOverlayPrevious, 26, 26, true},
-    {kOverlayCaptions, 117, 26, true},
-    {kOverlayPause, 221, 26, true},
+    // evenly spaced from the touchpad's left edge to its right one, so the
+    // middle button sits under OK, on the remote's center line
+    {kOverlayPrevious, 32, 26, true},
+    {kOverlayCaptions, 102.5f, 26, true},
+    {kOverlayPause, kPadCx, 26, true},
+    {kOverlayMusic, 243.5f, 26, true},
     {kOverlayNext, 314, 26, true},
 };
 constexpr float kHideX = 173, kHideY = -18;  // the hide arrow (design px)
@@ -71,6 +74,7 @@ constexpr float kShowR = 30;  // show button radius (screen px)
 // so sign-in's QR code and the account buttons on the right are visible.
 std::atomic<bool> g_visible{false};
 std::atomic<bool> g_widescreen{true};  // whole 16:9 page, letterboxed
+std::atomic<bool> g_music{false};      // music mode
 std::atomic<int> g_pressed{-1};  // OverlayKey currently held, or -1
 std::atomic<bool> g_toggle_pressed{false};
 bool g_loaded = false;
@@ -79,17 +83,18 @@ void LoadState() {
   if (g_loaded) return;
   g_loaded = true;
   if (FILE* f = fopen((g_cfg.data + "/remote.txt").c_str(), "r")) {
-    int v = 1, w = 0;
-    int n = fscanf(f, "%d %d", &v, &w);
+    int v = 1, w = 0, m = 0;  // (before music mode the file had two numbers)
+    int n = fscanf(f, "%d %d %d", &v, &w, &m);
     if (n >= 1) g_visible = v != 0;
     if (n >= 2) g_widescreen = w != 0;
+    if (n >= 3) g_music = m != 0;
     fclose(f);
   }
 }
 
 void SaveState() {
   if (FILE* f = fopen((g_cfg.data + "/remote.txt").c_str(), "w")) {
-    fprintf(f, "%d %d\n", g_visible ? 1 : 0, g_widescreen ? 1 : 0);
+    fprintf(f, "%d %d %d\n", g_visible ? 1 : 0, g_widescreen ? 1 : 0, g_music ? 1 : 0);
     fclose(f);
   }
 }
@@ -241,6 +246,13 @@ void Icon(OverlayKey k, float x, float y, bool alt) {  // design px, centered
       DBox(x, y, 11, 7.5f, 2.5f, kStroke);
       SArc(X(x - 3.6f), Y(y), S(3), S(1.6f), 0.75f);
       SArc(X(x + 3.9f), Y(y), S(3), S(1.6f), 0.75f);
+      break;
+    case kOverlayMusic:  // two beamed notes, outlined heads
+      SCircle(X(x - 5), Y(y + 5), S(2.6f), S(1.6f));
+      SCircle(X(x + 4.6f), Y(y + 3.2f), S(2.6f), S(1.6f));
+      DSeg(x - 2.4f, y + 5, x - 2.4f, y - 5.2f, 1.6f);
+      DSeg(x + 7.2f, y + 3.2f, x + 7.2f, y - 7, 1.6f);
+      DSeg(x - 2.4f, y - 5.2f, x + 7.2f, y - 7, 2.4f);
       break;
     case kOverlayPause:
       if (alt) {  // play: outlined triangle
@@ -487,7 +499,7 @@ void OverlayDraw(int panel_w, int panel_h, int rot) {
     SSeg(kShowX - 3, kShowY + 7, kShowX + 3, kShowY + 7, 1.6f);
   } else {
     Color(kPanel, kAlpha);  // backing panel
-    SBox(kOriginX - S(6), kOriginY - S(6), X(kDesignW), Y(kDesignH), S(22));
+    SBox(kOriginX, kOriginY - S(6), X(kDesignW), Y(kDesignH), S(22));
     bool hide_on = g_toggle_pressed;  // hide arrow
     Color(hide_on ? 1 : kIcon, 1);
     Chevron(kHideX, kHideY, 0, 1, hide_on ? 9 : 8, hide_on ? 3 : 2.4f);
@@ -522,11 +534,12 @@ void OverlayDraw(int panel_w, int panel_h, int rot) {
     bool playing = PlayerIsPlaying();
     for (const Button& b : kMedia) {
       bool on = pressed == b.key;
+      bool lit = b.key == kOverlayMusic && g_music;  // toggled on: light, like OK
       if (b.disc || on) {
-        Color(on ? 0.34f : kDiscGray, kAlpha);
+        Color(lit ? (on ? 0.7f : kOkGray) : on ? 0.34f : kDiscGray, lit ? 1 : kAlpha);
         DCircle(b.x, kMediaY, b.r);
       }
-      Color(kIcon, 1);
+      Color(lit ? kPanel : kIcon, 1);
       Icon(b.key, b.x, kMediaY, b.key == kOverlayPause && !playing);
     }
   }
@@ -605,6 +618,10 @@ void OverlayRelease(OverlayKey k) {
     g_widescreen = !g_widescreen;
     SaveState();
     PLOG("overlay: %s", g_widescreen ? "widescreen (whole page)" : "crop (fill height)");
+  } else if (k == kOverlayMusic) {
+    g_music = !g_music;
+    SaveState();
+    PLOG("overlay: music mode %s", g_music ? "on" : "off");
   } else if (k == kOverlayCaptions) {  // YouTube's captions panel opens under the remote
     g_visible = false;
     SaveState();
@@ -615,6 +632,11 @@ void OverlayRelease(OverlayKey k) {
 bool OverlayWidescreen() {
   LoadState();
   return g_widescreen;
+}
+
+bool OverlayMusic() {
+  LoadState();
+  return g_music;
 }
 
 SbKey OverlaySbKey(OverlayKey k) {

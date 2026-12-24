@@ -6,32 +6,65 @@ browser engine behind YouTube on TV) on top of a new Starboard platform layer
 for webOS, following the approach of the PS Vita port
 ([YouTubeOnVita](https://github.com/WolffsRoom/YouTubeOnVita)).
 
+## Screenshots
+
+| On-screen remote, music mode on | Video playback | Search |
+|---|---|---|
+| ![The on-screen remote over a playing video](docs/screenshots/remote.png) | ![A video playing full screen, letterboxed](docs/screenshots/video.png) | ![The search page in widescreen](docs/screenshots/search.png) |
+
+The remote picture is the app's own drawing code run on a PC over a frame
+captured on the TouchPad; the other two are captures. The video is *Big Buck
+Bunny*, © Blender Foundation, CC BY 3.0.
+
 ## Features
 
-- YouTube's TV interface, sign-in (QR code or yt.be/activate), playback up to
-  480p (H.264 + AAC/Opus, software-decoded with FFmpeg), audio in sync;
-  portrait videos (Shorts) too
-- Fits the 4:3 screen: a crop that fills the height (left menu kept in view)
-  or the whole 16:9 page (widescreen button); videos always letterboxed
-- On-screen remote: touchpad with OK, Back, widescreen, previous / captions /
-  play-pause / next; hides to a button
-- Search: tap a search bar (on the search page, or on Home, Music, News and
-  the other tabs) to open the webOS keyboard. Enter searches for what was
-  typed; the keyboard hides on Back, a tap elsewhere, or when a video starts
-- Touch: tap to click, swipe to move, two-finger tap for Back
-- Carding the app pauses the video; opening the card resumes it
-- The screen times out as usual, except while a video plays
-- Sound plays on the media channel: it follows the media volume and the
-  volume buttons, and keeps playing when webOS "Mute Sound" is on
-- Live streams play; when YouTube offers a video only with DRM, the app
-  explains why it can't play instead of leaving YouTube's generic error alone
-- Update check: once per launch the app looks at this repository's releases;
-  when a newer one has an .ipk it shows its "What's new" (scrollable), and
-  "Update" hands the ipk to Preware to install (needs webOS CE's TLS 1.3
-  curl, which CE ships)
-- Self-contained ipk: bundles glibc 2.19, runs in the standard PDK jail; all
-  personal data (sign-in, settings, cache) stays in the app's folder and is
-  removed with the app
+**Watching**
+- YouTube's full TV interface, with all its tabs
+- Sign in with a QR code or at yt.be/activate, or watch as a guest
+- Video up to 480p (H.264 with AAC or Opus, software-decoded with FFmpeg),
+  audio in sync
+- Shorts and other portrait videos, and live streams
+- Captions, from the remote's CC button
+- A clear message when YouTube offers a video only with DRM
+
+**Screen**
+- Two fits for the 4:3 screen: crop (fills the height, left menu kept in view)
+  or widescreen (the whole 16:9 page). Videos are always shown whole
+- Rotates with the device, in portrait and landscape
+- The screen times out as usual, but never while a video plays
+
+**On-screen remote**
+- Touchpad with arrows and OK (hold an arrow to repeat), Back, and the
+  widescreen / crop switch
+- Previous video, captions, play/pause, music mode, next video
+- Hides to a small button in the corner. The app remembers whether it was
+  open, the screen fit and music mode
+
+**Music mode** (new in 1.0.3)
+- Highlight the note button, then turn the screen off with the power button:
+  the video's sound keeps playing
+
+**Touch and keyboard**
+- Tap to click, swipe to move, long press for OK, two-finger tap for Back
+- Tap a search bar to open the webOS keyboard; Enter searches. It hides on
+  Back, on a tap elsewhere, or when a video starts
+- Bluetooth keyboards work
+
+**Sound and multitasking**
+- Sound follows the media volume and the volume buttons, and keeps playing
+  when webOS "Mute Sound" is on
+- Minimizing the app to a card pauses the video; opening the card resumes it
+
+**Updates, install and privacy**
+- Checks this repository for a new release once per launch, shows what's new,
+  and installs it through Preware, keeping your sign-in (needs the TLS 1.3
+  curl that webOS CE ships)
+- Self-contained ipk: it bundles glibc 2.19 and runs in the standard PDK jail,
+  with no other packages needed
+- Your sign-in, settings and cache stay in the app's folder and are removed
+  when you uninstall it
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## Known limitations
 
@@ -48,8 +81,8 @@ for webOS, following the approach of the PS Vita port
 
 ## Install
 
-Install `com.youtube.touchpad_1.0.1.ipk` from the
-[releases](https://github.com/alan-morford/youtube/releases) like any other
+Install the ipk from the latest
+[release](https://github.com/alan-morford/youtube/releases/latest) like any other
 ipk (e.g. with Preware or another homebrew installer, or `novacom` +
 `appinstaller/installNoVerify`). Later versions are offered by the app itself.
 
@@ -62,7 +95,7 @@ toolchain/setup.sh                       # cross GCC, sysroot (glibc 2.19), PDK
 spikes/s3-evergreen-load/fetch-evergreen.sh   # Cobalt Evergreen 25.lts (arm-softfp)
 spikes/s4-decode-bench/build-ffmpeg.sh   # static FFmpeg (h264/aac/opus, NEON)
 source ~/webos-yt-work/env.sh
-make -C app ipk                          # -> ~/webos-yt-work/out/com.youtube.touchpad_1.0.1.ipk
+make -C app ipk                          # -> ~/webos-yt-work/out/com.youtube.touchpad_1.0.3.ipk
 ```
 
 `tools/run-spike.sh install|launch|close|remove|log app` drives a device over

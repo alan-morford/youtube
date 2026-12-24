@@ -156,6 +156,9 @@ void OskApplyKeyboard();   // render thread
 int InputMaxGapMs();       // input.cc: longest gap between input polls, then reset
 bool PlayerIsPlaying();    // player.cc: some player has playback rate > 0
 bool PlayerFramesMoving(); // player.cc: playing, and a new frame shown in the last 3 s
+void MusicApply();         // music.cc: render thread, every frame
+bool MusicPlayingOn();     // input.cc: the screen went off in music mode, and the app isn't back yet
+bool MusicScreenOn();      // music.cc: the display is known to be on, not dimmed or off
 void ScreenTimeoutApply(); // window_gl.cc: render thread, every frame
 long DisplaySwapCount();
 SbWindow CurrentWindow();  // null until Cobalt calls SbWindowCreate

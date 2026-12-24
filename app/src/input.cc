@@ -410,14 +410,47 @@ void Key(const SDL_KeyboardEvent& e) {
 // UI agrees, sent while the page still has focus.
 bool g_resume_on_focus = false;
 
+void CardClosed() {
+  g_resume_on_focus = PlayerIsPlaying();
+  if (g_resume_on_focus) {
+    PLOG("input: carded while playing: pausing");
+    SendKey(kSbKeyPause, 0, 0, kSbInputDeviceTypeRemote);
+  }
+  SendEvent(kSbEventTypeBlur, nullptr);
+}
+
+// The screen dimming or going off looks just like being carded. In music mode
+// (music.cc) that must not stop the sound, so the app waits a moment for the
+// display's state to arrive: the screen still on means carded, anything else
+// plays on, with Cobalt never told.
+enum { kMusicNone, kMusicAsking, kMusicPlayingOn };
+std::atomic<int> g_music_away{kMusicNone};  // the render thread reads it (MusicPlayingOn)
+int64_t g_music_ask_at = 0;
+constexpr int64_t kMusicAskUs = 700000;
+
+void MusicTick() {
+  if (g_music_away != kMusicAsking || NowUs() < g_music_ask_at) return;
+  if (MusicScreenOn()) {
+    g_music_away = kMusicNone;
+    CardClosed();
+  } else {
+    g_music_away = kMusicPlayingOn;
+    PLOG("input: screen off in music mode: playing on");
+  }
+}
+
 void CardStateChanged(bool active) {
   if (!active) {
-    g_resume_on_focus = PlayerIsPlaying();
-    if (g_resume_on_focus) {
-      PLOG("input: carded while playing: pausing");
-      SendKey(kSbKeyPause, 0, 0, kSbInputDeviceTypeRemote);
+    if (g_music_away != kMusicNone) return;
+    if (OverlayMusic() && PlayerIsPlaying()) {
+      g_music_away = kMusicAsking;
+      g_music_ask_at = NowUs() + kMusicAskUs;
+      return;
     }
-    SendEvent(kSbEventTypeBlur, nullptr);
+    CardClosed();
+  } else if (g_music_away != kMusicNone) {  // back, and Cobalt never lost the focus
+    g_music_away = kMusicNone;
+    g_last_input_us = NowUs();
   } else {
     SendEvent(kSbEventTypeFocus, nullptr);
     if (g_resume_on_focus) {
@@ -436,6 +469,8 @@ int64_t g_last_collect = 0;
 std::atomic<int64_t> g_max_gap{0};
 
 }  // namespace
+
+bool MusicPlayingOn() { return g_music_away == kMusicPlayingOn; }
 
 void InputCollect() {
   static bool unicode_on = false;
@@ -459,6 +494,7 @@ void InputCollect() {
   OrientationPoll();
   OskApplyKeyboard();
   ScreenTimeoutApply();
+  MusicApply();
   if (any) EventsWake();
 }
 
@@ -538,9 +574,9 @@ void ScriptTick() {
       }
       g_last_input_us = now;
       g_script_next = now + g_key_gap;
-    } else if (!strcmp(cmd, "remote")) {  // remote WIDE|TOGGLE|CC|PAUSE|PREV|NEXT|OK|BACK: an on-screen remote button
+    } else if (!strcmp(cmd, "remote")) {  // remote WIDE|TOGGLE|CC|MUSIC|PAUSE|PREV|NEXT|OK|BACK: an on-screen remote button
       static const struct { const char* n; OverlayKey k; } kRk[] = {
-          {"WIDE", kOverlayWidescreen}, {"TOGGLE", kOverlayToggle}, {"CC", kOverlayCaptions}, {"PAUSE", kOverlayPause}, {"PREV", kOverlayPrevious},
+          {"WIDE", kOverlayWidescreen}, {"TOGGLE", kOverlayToggle}, {"CC", kOverlayCaptions}, {"MUSIC", kOverlayMusic}, {"PAUSE", kOverlayPause}, {"PREV", kOverlayPrevious},
           {"NEXT", kOverlayNext}, {"OK", kOverlayOk}, {"BACK", kOverlayBack}};
       for (auto& r : kRk)
         if (!strcmp(arg, r.n)) {  // a whole tap: press, key, release
@@ -627,6 +663,7 @@ bool InputPump() {
   MediaNoticeTick();
   ScriptTick();
   RemoteTick();
+  MusicTick();
   KeyboardTick();
   if (OskActive() && PlayerVideoActive()) {  // a video started (picked from search, ...)
     PLOG("input: video started: hiding the webOS keyboard");

@@ -20,7 +20,7 @@ CROSS_PREFIX ?= arm-linux-gnueabi-
 APP_GLIBC := /media/cryptofs/apps/usr/palm/applications/$(APP_ID)/glibc
 GLIBC_LIBS := ld-linux.so.3 libc.so.6 libm.so.6 libpthread.so.0 libdl.so.2 librt.so.1 \
               libresolv.so.2 libnss_dns.so.2 libnss_files.so.2
-VERSION  ?= 1.0.2
+VERSION  ?= 1.0.3
 
 REPO     := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 SPIKECOM := $(REPO)/spikes/common
@@ -35,7 +35,7 @@ FONTS    := $(BUILD)/fonts
 FFMPEG   := $(WORK)/build/ffmpeg-install
 
 SRCS := main.cc config.cc events.cc core.cc resolve.cc elf_loader.cc window_gl.cc input.cc socket.cc \
-        media.cc misc.cc extensions.cc player.cc audio_out.cc overlay.cc osk.cc updater.cc
+        media.cc misc.cc extensions.cc player.cc audio_out.cc overlay.cc osk.cc music.cc updater.cc
 
 CC       := arm-linux-gnueabi-gcc
 CXX      := arm-linux-gnueabi-g++

@@ -16,6 +16,7 @@ enum OverlayKey {
   kOverlayBack,
   kOverlayWidescreen,  // crop (fill height) <-> whole 16:9 page
   kOverlayCaptions,
+  kOverlayMusic,  // toggle: the sound plays on with the screen off (music.cc)
   kOverlayPause,
   kOverlayPrevious,
   kOverlayNext,
@@ -38,6 +39,7 @@ SbKey OverlaySbKey(OverlayKey k);
 bool OverlayRepeats(OverlayKey k);
 // The user chose to see the whole 16:9 page (letterboxed) instead of the crop.
 bool OverlayWidescreen();
+bool OverlayMusic();  // the music toggle is on
 // The update popup (updater.cc): an RGBA image (not premultiplied) drawn at
 // screen (x, y) over a dimmed screen, above everything. nullptr hides it.
 // The notes (nw x nh) show through a view at panel (vx, vy), vh tall,
