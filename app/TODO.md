@@ -1,6 +1,6 @@
 # YouTube for the HP TouchPad: status and to-do
 
-*Updated 24 Dec 2026 · current release: v1.0.2*
+*Updated 24 Dec 2026 · current release: v1.0.3*
 
 ## Working on the device
 - **Runtime:** Google's Cobalt Evergreen 25.lts.60 (arm-softfp, Starboard 15),
@@ -32,8 +32,8 @@
   - A Bluetooth keyboard works.
 - **Music mode** (the remote's toggle right of play, remembered): a playing video
   keeps sounding when the power button turns the screen off (music.cc). The
-  screen still doesn't time out by itself while a video plays. Carding still pauses. *Sound with
-  the screen off is not yet confirmed on a device.*
+  screen still doesn't time out by itself while a video plays. Carding still pauses. On the TouchPad,
+  playback ran on through 3 minutes of dark screen (system log).
 - **Search:** tapping a search bar (on the search page, or on Home, Music,
   News...) opens the webOS keyboard. Enter presses YouTube's SEARCH button.
 - **Lifecycle:** carding pauses the video and reopening resumes it. Closing

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.3 (not released yet)
+## 1.0.3 (2026-12-24)
 - New music button on the remote: turn the screen off with the power button and
   the video's sound keeps playing. The setting is remembered
 - The remote's bottom row now has five evenly spaced buttons, with play/pause in
