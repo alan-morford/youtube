@@ -165,7 +165,7 @@ bool SbPlayerPrivate::OpenDecoders(const SbPlayerCreationParam* p, std::string* 
     const AVCodec* c = avcodec_find_decoder(AV_CODEC_ID_H264);
     vdec = c ? avcodec_alloc_context3(c) : nullptr;
     if (!vdec) { *why = "no H.264 decoder"; return false; }
-    vdec->thread_count = 1;  // S4: a second thread never helped (cpu1 offline)
+    vdec->thread_count = g_cfg.video_threads;
     vdec->pkt_timebase = AVRational{1, 1000000};
     if (avcodec_open2(vdec, c, nullptr) < 0) { *why = "avcodec_open2(h264) failed"; return false; }
     has_video = true;

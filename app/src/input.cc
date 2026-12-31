@@ -11,12 +11,14 @@
 //   long press          OK (Return), for places a click doesn't reach
 // A Bluetooth keyboard maps directly: arrows, Enter, Esc, Backspace, text.
 // Palm SDL reports each finger as a mouse button event with .which = finger.
+#include <dlfcn.h>
 #include <pthread.h>
 #include <string.h>
 
 #include <stdlib.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <string>
 #include <vector>
@@ -333,6 +335,20 @@ void TouchUp(int finger, float x, float y) {
   t.fingers_max = 0;
 }
 
+// The fingers now down will never be reported lifted (LuneOS took the touch for
+// a gesture of its own): forget them, without the tap or swipe they began.
+void TouchCancel() {
+  for (int i = 0; i < 10; i++) {
+    if (g_remote[i].active) OverlayRelease(g_remote[i].key);
+    g_remote[i].active = false;
+    if (g_popup_finger[i] && i == 0) UpdaterTouch(false, -1, -1);
+    g_popup_finger[i] = false;
+    t.finger_down[i] = false;
+  }
+  t.down = t.swiped = t.long_fired = false;
+  t.fingers_now = t.fingers_max = 0;
+}
+
 void TouchTick() {  // long press fires while the finger is still down
   if (!t.down || t.swiped || t.long_fired || t.fingers_max > 1) return;
   float dx = t.x - t.press_x, dy = t.y - t.press_y;
@@ -462,6 +478,19 @@ void CardStateChanged(bool active) {
   }
 }
 
+// Lunacy and LuneOS send the active event for carding only, never for the screen. There
+// the two together say whether the app can be seen, which is what webOS's one
+// event means.
+bool g_card_active = true;
+void CardOrScreenTick() {
+  static bool was = true;
+  bool visible = g_card_active && !MusicScreenOff();
+  if (visible == was) return;
+  was = visible;
+  PLOG("input: app %s", visible ? "in view" : g_card_active ? "out of view: screen off" : "out of view: carded");
+  CardStateChanged(visible);
+}
+
 pthread_mutex_t g_q_mu = PTHREAD_MUTEX_INITIALIZER;
 std::vector<SDL_Event> g_queue;  // collected on the render thread
 bool g_quit = false;
@@ -472,7 +501,118 @@ std::atomic<int64_t> g_max_gap{0};
 
 bool MusicPlayingOn() { return g_music_away == kMusicPlayingOn; }
 
+// ---- touch on LuneOS
+// Its SDL 1.2 runs on SDL 2, which turns the first finger into a mouse. When
+// LuneOS takes a touch over for a gesture of its own (swiping the card away),
+// SDL 2 never hears that the finger is gone and presses no mouse button again:
+// touch was dead from then on. SDL 2's finger events do keep coming, so take
+// those, ahead of the SDL 1.2 layer, and drop the mouse events made from them.
+// All on the thread that pumps SDL.
+namespace {
+constexpr Uint8 kTouchCancel = SDL_USEREVENT + 3;  // in g_queue only
+struct Sdl2Finger { uint32_t type, timestamp; int64_t touch, finger; float x, y; };  // SDL_TouchFingerEvent
+struct Sdl2Mouse { uint32_t type, timestamp, window, which; };  // the start of SDL_Mouse{Motion,Button}Event
+struct { bool down; int64_t id; int64_t seen; } g_lune_finger[10];
+int (*g_sdl2_filter)(void*, void*) = nullptr;  // the SDL 1.2 layer's
+void* g_sdl2_filter_data = nullptr;
+void (*g_sdl2_window_size)(void*, int*, int*) = nullptr;
+void* (*g_sdl2_window)() = nullptr;
+int (*g_frame_point)(int, int, int*, int*) = nullptr;  // libgles2frame: window px -> frame px
+
+void LuneQueue(const SDL_Event& e) {
+  pthread_mutex_lock(&g_q_mu);
+  g_queue.push_back(e);
+  pthread_mutex_unlock(&g_q_mu);
+}
+
+void LuneTouchCancel() {
+  for (auto& f : g_lune_finger) f.down = false;
+  SDL_Event e = {};
+  e.type = kTouchCancel;
+  LuneQueue(e);
+}
+
+void LuneFinger(const Sdl2Finger& f) {
+  int64_t now = NowUs();
+  int slot = -1, unused = -1;
+  bool lost = false;
+  for (int i = 0; i < 10; i++) {
+    if (g_lune_finger[i].down && g_lune_finger[i].id == f.finger) slot = i;
+    else if (g_lune_finger[i].down && now - g_lune_finger[i].seen > 1500000) lost = true;
+    if (!g_lune_finger[i].down && unused < 0) unused = i;
+  }
+  SDL_Event e = {};
+  if (f.type == 0x700 /* SDL_FINGERDOWN */) {
+    // A finger silent this long is not half of a two-finger tap: its lift was lost.
+    if (lost || slot >= 0) { LuneTouchCancel(); unused = 0; }
+    if (unused < 0) return;
+    slot = unused;
+    g_lune_finger[slot] = {true, f.finger, now};
+    e.type = SDL_MOUSEBUTTONDOWN;
+  } else {
+    if (slot < 0) return;
+    g_lune_finger[slot].seen = now;
+    e.type = f.type == 0x701 /* SDL_FINGERUP */ ? SDL_MOUSEBUTTONUP : SDL_MOUSEMOTION;
+    if (e.type == SDL_MOUSEBUTTONUP) g_lune_finger[slot].down = false;
+  }
+  int w = 0, h = 0, x = 0, y = 0;
+  if (void* win = g_sdl2_window()) g_sdl2_window_size(win, &w, &h);
+  int px = static_cast<int>(f.x * w), py = static_cast<int>(f.y * h);
+  if (!g_frame_point || !g_frame_point(px, py, &x, &y)) {  // no frame: the window is the picture
+    x = static_cast<int>(f.x * DisplayWidth());
+    y = static_cast<int>(f.y * DisplayHeight());
+  }
+  x = std::max(x, 0);
+  y = std::max(y, 0);
+  if (e.type == SDL_MOUSEMOTION) {
+    e.motion.which = slot;
+    e.motion.state = 1;
+    e.motion.x = x;
+    e.motion.y = y;
+  } else {
+    e.button.which = slot;
+    e.button.button = SDL_BUTTON_LEFT;
+    e.button.x = x;
+    e.button.y = y;
+    static int logged = 0;
+    if (logged++ < 200) PLOG("input: finger %d %s at %d,%d -> %d,%d", slot, e.type == SDL_MOUSEBUTTONDOWN ? "down" : "up", px, py, x, y);
+  }
+  LuneQueue(e);
+}
+
+int LuneFilter(void* data, void* event) {
+  uint32_t type = *static_cast<uint32_t*>(event);
+  if (type >= 0x700 && type <= 0x702) {
+    LuneFinger(*static_cast<Sdl2Finger*>(event));
+    return 0;
+  }
+  if (type >= 0x400 && type <= 0x402 && static_cast<Sdl2Mouse*>(event)->which == 0xFFFFFFFFu) return 0;  // SDL_TOUCH_MOUSEID
+  return g_sdl2_filter ? g_sdl2_filter(data, event) : 1;
+}
+
+void LuneTouchInit() {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  void* lib = dlopen("libSDL2-2.0.so.0", RTLD_NOW | RTLD_NOLOAD);
+  if (!lib) return;
+  auto get = reinterpret_cast<int (*)(int (**)(void*, void*), void**)>(dlsym(lib, "SDL_GetEventFilter"));
+  auto set = reinterpret_cast<void (*)(int (*)(void*, void*), void*)>(dlsym(lib, "SDL_SetEventFilter"));
+  g_sdl2_window = reinterpret_cast<void* (*)()>(dlsym(lib, "SDL_GL_GetCurrentWindow"));
+  g_sdl2_window_size = reinterpret_cast<void (*)(void*, int*, int*)>(dlsym(lib, "SDL_GetWindowSize"));
+  g_frame_point = reinterpret_cast<int (*)(int, int, int*, int*)>(dlsym(RTLD_DEFAULT, "pdk_gl2_map_point"));
+  if (!get || !set || !g_sdl2_window || !g_sdl2_window_size) return;
+  get(&g_sdl2_filter, &g_sdl2_filter_data);
+  set(LuneFilter, g_sdl2_filter_data);
+  PLOG("input: LuneOS: taking SDL 2's finger events (frame mapping %s)", g_frame_point ? "found" : "missing");
+}
+}  // namespace
+
 void InputCollect() {
+  if (InLuneOS()) {
+    LuneTouchInit();
+    LuneFitTick();
+  }
   static bool unicode_on = false;
   if (!unicode_on) { SDL_EnableUNICODE(1); unicode_on = true; }
   SDL_PumpEvents();
@@ -483,6 +623,8 @@ void InputCollect() {
     static int logged = 0;
     for (int i = 0; i < n && logged < 40; i++)
       if (ev[i].type != SDL_MOUSEMOTION) { logged++; PLOG("input: SDL event type %d", ev[i].type); }
+    for (int i = 0; InLuneOS() && i < n; i++)
+      if (ev[i].type == SDL_ACTIVEEVENT && !ev[i].active.gain) LuneTouchCancel();
     pthread_mutex_lock(&g_q_mu);
     g_queue.insert(g_queue.end(), ev, ev + n);
     pthread_mutex_unlock(&g_q_mu);
@@ -663,6 +805,7 @@ bool InputPump() {
   MediaNoticeTick();
   ScriptTick();
   RemoteTick();
+  if (InLunacy() || InLuneOS()) CardOrScreenTick();
   MusicTick();
   KeyboardTick();
   if (OskActive() && PlayerVideoActive()) {  // a video started (picked from search, ...)
@@ -682,10 +825,15 @@ bool InputPump() {
       case SDL_MOUSEBUTTONDOWN: TouchDown(e.button.which, x, y); break;
       case SDL_MOUSEBUTTONUP: TouchUp(e.button.which, x, y); break;
       case SDL_MOUSEMOTION: if (e.motion.state) TouchMove(e.motion.which, x, y); break;
+      case kTouchCancel: TouchCancel(); break;
       case SDL_KEYDOWN: case SDL_KEYUP: Key(e.key); break;
       case SDL_ACTIVEEVENT:
         PLOG("input: active event gain=%d state=0x%x", e.active.gain, e.active.state);
-        if (e.active.state & SDL_APPACTIVE) CardStateChanged(e.active.gain != 0);
+        // (LuneOS: a card only loses the input focus)
+        if (e.active.state & (InLuneOS() ? SDL_APPACTIVE | SDL_APPINPUTFOCUS : SDL_APPACTIVE)) {
+          if (InLunacy() || InLuneOS()) g_card_active = e.active.gain != 0;  // CardOrScreenTick
+          else CardStateChanged(e.active.gain != 0);
+        }
         break;
       case SDL_QUIT:
         PLOG("input: SDL_QUIT (card closed)");

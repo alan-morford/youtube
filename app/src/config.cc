@@ -11,7 +11,8 @@
 //   image_cache_mb=24                   decoded image (thumbnail) cache
 //   filter_gl_extensions=1|0            hide extensions Cobalt doesn't need
 //   gl_trace=0|1                        log every GL proc-address lookup
-//   max_video_height=480                highest H.264 resolution offered
+//   max_video_height=480                highest H.264 resolution offered (Lunacy: 720)
+//   video_threads=1                     H.264 decoder threads (Lunacy: up to 4)
 //   debug=1                             log.txt + test hooks (inject.txt, grab)
 //   ui_fit=crop|letterbox               16:9 UI on the 4:3 screen (see platform.h)
 //   crop_zoom=1.06 crop_left=28         crop mode: pull the left menu into the corner
@@ -24,6 +25,9 @@
 //   device_type=                        device identity (User-Agent)
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+
+#include <algorithm>
 
 #include "platform.h"
 
@@ -55,6 +59,12 @@ std::string ReadFirmware(std::string* build) {
 
 }  // namespace
 
+// Lunacy sets LUNACY_PDK_* for every PDK app it starts; webOS knows none of them.
+bool InLunacy() { return getenv("LUNACY_PDK_SCREEN_W") != nullptr; }
+
+// LuneOS starts PDK apps with /opt/pdk/pdk-run, which sets this for its libpdl.
+bool InLuneOS() { return getenv("PDK_APP_DIR") != nullptr; }
+
 void ConfigLoad(const std::string& app_dir, const std::string& data_dir) {
   g_cfg.app_dir = app_dir;
   g_cfg.content = app_dir + "/content";
@@ -71,6 +81,13 @@ void ConfigLoad(const std::string& app_dir, const std::string& data_dir) {
   // TouchPad Go's is landscape.
   if (build.find("Topaz") != std::string::npos) g_cfg.rot_normal = 1;
   if (g_cfg.firmware.empty()) g_cfg.firmware = "3.0.5";
+  // Android devices and LuneOS's are far faster than a TouchPad: with four
+  // cores to decode on, offer 720p too. YouTube still picks the quality.
+  if (InLunacy() || InLuneOS()) {
+    int cores = static_cast<int>(sysconf(_SC_NPROCESSORS_CONF));
+    g_cfg.video_threads = std::max(1, std::min(cores, 4));
+    if (cores >= 4) g_cfg.max_video_height = 720;
+  }
 
   std::string path = data_dir + "/config.txt";
   FILE* f = fopen(path.c_str(), "r");
@@ -99,6 +116,7 @@ void ConfigLoad(const std::string& app_dir, const std::string& data_dir) {
     else if (k == "grab_full") g_cfg.grab_full = Bool(v);
     else if (k == "gl_hide_extensions") g_cfg.gl_hide_extensions = v;
     else if (k == "max_video_height") g_cfg.max_video_height = atoi(v.c_str());
+    else if (k == "video_threads") g_cfg.video_threads = std::max(1, atoi(v.c_str()));
     else if (k == "ui_fit") g_cfg.ui_fit = v;
     else if (k == "debug") g_cfg.debug = atoi(v.c_str()) != 0;
     else if (k == "crop_zoom") g_cfg.crop_zoom = strtof(v.c_str(), nullptr);
@@ -126,7 +144,7 @@ void ConfigDump() {
   PLOG("config: url=%s jit=%d rasterizer=%s swap_interval=%d quic=%d min_frame_ms=%.1f memory=%lld MB image_cache=%d MB",
        g_cfg.url.empty() ? "(default)" : g_cfg.url.c_str(), g_cfg.jit, g_cfg.rasterizer.c_str(), g_cfg.swap_interval,
        g_cfg.quic, g_cfg.min_frame_ms, (long long)(g_cfg.cpu_memory_budget >> 20), g_cfg.image_cache_mb);
-  PLOG("config: max_video_height=%d filter_gl_extensions=%d gl_trace=%d", g_cfg.max_video_height, g_cfg.filter_gl_extensions,
+  PLOG("config: max_video_height=%d video_threads=%d filter_gl_extensions=%d gl_trace=%d", g_cfg.max_video_height, g_cfg.video_threads, g_cfg.filter_gl_extensions,
        g_cfg.gl_trace);
   PLOG("config: identity brand=%s model=%s year=%s type=%s", g_cfg.brand.c_str(), g_cfg.model.c_str(),
        g_cfg.model_year.c_str(), g_cfg.device_type.c_str());

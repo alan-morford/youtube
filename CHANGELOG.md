@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 (2026-12-31)
+- The app now runs on LuneOS and in Lunacy (webOS on Android)
+- On those devices YouTube is shown in widescreen, and videos play in up to
+  720p if the device has at least four processor cores
+
 ## 1.0.3 (2026-12-24)
 - Listen with the screen off: while a video plays, tap the new music note button
   on the remote so it lights up, then press the power button. The screen turns

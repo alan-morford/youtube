@@ -1,6 +1,8 @@
 # YouTube for the HP TouchPad (webOS)
 
 YouTube's TV app on the HP TouchPad and TouchPad Go (webOS 3.x / webOS CE).
+It also runs on [LuneOS](https://www.webos-ports.org) and in Lunacy (webOS on
+Android).
 It runs Google's prebuilt Cobalt Evergreen runtime (`libcobalt.so`, the
 browser engine behind YouTube on TV) on top of a new Starboard platform layer
 for webOS, following the approach of the PS Vita port
@@ -22,7 +24,7 @@ Bunny*, © Blender Foundation, CC BY 3.0.
 - YouTube's full TV interface, with all its tabs
 - Sign in with a QR code or at yt.be/activate, or watch as a guest
 - Video up to 480p (H.264 with AAC or Opus, software-decoded with FFmpeg),
-  audio in sync
+  audio in sync. Up to 720p on LuneOS and in Lunacy, on four or more cores
 - Shorts and other portrait videos, and live streams
 - Captions, from the remote's CC button
 - A clear message when YouTube offers a video only with DRM
@@ -31,6 +33,7 @@ Bunny*, © Blender Foundation, CC BY 3.0.
 - Two fits for the 4:3 screen: crop (fills the height, left menu kept in view)
   or widescreen (the whole 16:9 page). Videos are always shown whole
 - Rotates with the device, in portrait and landscape
+- On LuneOS and in Lunacy the picture is always widescreen
 - The screen times out as usual, but never while a video plays
 
 **On-screen remote**
@@ -40,7 +43,7 @@ Bunny*, © Blender Foundation, CC BY 3.0.
 - Hides to a small button in the corner. The app remembers whether it was
   open, the screen fit and music mode
 
-**Music mode** (new in 1.0.3)
+**Music mode**
 - Highlight the note button, then turn the screen off with the power button:
   the video's sound keeps playing
 
@@ -78,6 +81,9 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 - 480p uses a lot of CPU and can drop frames on busy scenes.
 - Sign-in and settings live inside the app's folder: uninstalling signs you
   out. Installing a new version over the old one keeps them.
+- LuneOS keeps apps like this one upright: hold the phone sideways to watch, and
+  swipe from its short bottom edge (the gesture area) to minimize the app.
+- In Lunacy, installing a new version over the old one signs you out.
 
 ## Install
 
@@ -95,7 +101,7 @@ toolchain/setup.sh                       # cross GCC, sysroot (glibc 2.19), PDK
 spikes/s3-evergreen-load/fetch-evergreen.sh   # Cobalt Evergreen 25.lts (arm-softfp)
 spikes/s4-decode-bench/build-ffmpeg.sh   # static FFmpeg (h264/aac/opus, NEON)
 source ~/webos-yt-work/env.sh
-make -C app ipk                          # -> ~/webos-yt-work/out/com.youtube.touchpad_1.0.3.ipk
+make -C app ipk                          # -> ~/webos-yt-work/out/com.youtube.touchpad_1.0.4.ipk
 ```
 
 `tools/run-spike.sh install|launch|close|remove|log app` drives a device over
@@ -106,7 +112,7 @@ and the input-to-screen latency.
 
 ## Layout
 
-- `app/` the app: Starboard layer (`src/`), build, icons
+- `app/` the app: Starboard layer (`src/`), LuneOS starter (`luneos/`), build, icons
 - `docs/FEASIBILITY.md` the original feasibility study, with its outcome
 - `app/TODO.md` current status, measurements and ideas
 - `spikes/` the on-device experiments it was based on

@@ -1,6 +1,6 @@
 # YouTube for the HP TouchPad: status and to-do
 
-*Updated 24 Dec 2026 · current release: v1.0.3*
+*Updated 31 Dec 2026 · current release: v1.0.4*
 
 ## Working on the device
 - **Runtime:** Google's Cobalt Evergreen 25.lts.60 (arm-softfp, Starboard 15),
@@ -47,6 +47,13 @@
 - **Packaging:** the ipk is self-contained. It bundles glibc 2.19 and runs in
   the stock PDK jail. All personal data lives in `<app>/data`: an install
   over the old version keeps it, and uninstalling removes it.
+- **LuneOS and Lunacy** (tested on a Sony Xperia X and a 2013 Nexus 7): the
+  same ipk runs there. Both get a 1366x768 picture and, on four or more cores,
+  720p. LuneOS starts the app through its PDK runner with its own glibc
+  (luneos/), and the window follows the card between LuneOS's bars. Neither
+  tells an app that the screen went off, so music.cc asks for the display's
+  state. The in-app update has not been tried on either; installing over the old
+  version in Lunacy wipes the app's data, and with it the sign-in.
 - **Builds:** release builds log nothing. `debug=1` in `<app>/data/config.txt`
   turns on the log and the test hooks (see app/src/input.cc, window_gl.cc).
 

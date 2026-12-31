@@ -20,7 +20,7 @@ CROSS_PREFIX ?= arm-linux-gnueabi-
 APP_GLIBC := /media/cryptofs/apps/usr/palm/applications/$(APP_ID)/glibc
 GLIBC_LIBS := ld-linux.so.3 libc.so.6 libm.so.6 libpthread.so.0 libdl.so.2 librt.so.1 \
               libresolv.so.2 libnss_dns.so.2 libnss_files.so.2
-VERSION  ?= 1.0.3
+VERSION  ?= 1.0.4
 
 REPO     := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 SPIKECOM := $(REPO)/spikes/common
@@ -77,6 +77,11 @@ $(BUILD)/obj/glibc219_compat.c.o: $(REPO)/toolchain/compat/glibc219_compat.c
 $(BUILD)/$(BIN): $(OBJS)
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
+# LuneOS's way in (luneos/start.c): linked against its loader, not the bundled one.
+$(BUILD)/start-luneos: luneos/start.c
+	@mkdir -p $(dir $@)
+	$(CC) $(ARCH_FLAGS) --sysroot=$(SYSROOT) -O2 -Wall -std=gnu11 -Wl,--dynamic-linker=/lib/ld-linux.so.3 -Wl,--hash-style=both $< -o $@
+
 $(FONTS)/fonts.xml: tools/stage-fonts.sh
 	tools/stage-fonts.sh $(SB_SRC) $(FONTS)
 
@@ -87,14 +92,15 @@ check: $(BUILD)/$(BIN)
 	 newest=$$(printf '%s\n%s\n' "$${v#GLIBC_}" "2.19" | sort -V | tail -1); \
 	 if [ "$$newest" != "2.19" ]; then echo "ERROR: needs $$v > glibc 2.19"; exit 1; fi
 
-ipk: check $(FONTS)/fonts.xml
+ipk: check $(BUILD)/start-luneos $(FONTS)/fonts.xml
 	mkdir -p $(STAGE) && find $(STAGE) -mindepth 1 -delete
 	cp $(BUILD)/$(BIN) $(STAGE)/$(BIN)
+	cp $(BUILD)/start-luneos luneos/pdk.env $(STAGE)/
 	cp res/icon.png res/icon-256x256.png $(STAGE)/
 	mkdir -p $(STAGE)/licenses && cp $(REPO)/LICENSE $(REPO)/NOTICE $(REPO)/THIRD_PARTY_NOTICES.md $(STAGE)/licenses/ \
 	  && cp /usr/share/common-licenses/LGPL-2.1 $(STAGE)/licenses/LGPL-2.1.txt
 	mkdir -p $(STAGE)/glibc && for l in $(GLIBC_LIBS); do cp -L $(SYSROOT)/usr/lib/$$l $(STAGE)/glibc/$$l; done
-	$(CROSS_PREFIX)strip --strip-debug $(STAGE)/$(BIN) $(STAGE)/glibc/*
+	$(CROSS_PREFIX)strip --strip-debug $(STAGE)/$(BIN) $(STAGE)/start-luneos $(STAGE)/glibc/*
 	cp -r $(EG)/lib $(EG)/content $(EG)/manifest.json $(FONTS) $(STAGE)/
 	# updater.cc: curl --cacert. A newline after each file: some lack one, and
 	# "-----END CERTIFICATE----------BEGIN..." made curl reject the bundle.
@@ -116,7 +122,7 @@ ipk: check $(FONTS)/fonts.xml
 	  '  "audiopolicy": "media",' \
 	  '  "requiredMemory": $(REQ_MEM)' \
 	  '}' > $(STAGE)/appinfo.json
-	python3 $(SPIKECOM)/mkipk.py $(STAGE) $(OUT) --exec glibc/ld-linux.so.3
+	python3 $(SPIKECOM)/mkipk.py $(STAGE) $(OUT) --exec glibc/ld-linux.so.3 --exec start-luneos
 	mv -f $(OUT)/$(APP_ID)_$(VERSION)_all.ipk $(OUT)/$(APP_ID)_$(VERSION).ipk
 	@echo $(OUT)/$(APP_ID)_$(VERSION).ipk
 

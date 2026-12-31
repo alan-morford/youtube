@@ -55,7 +55,8 @@ struct PlatformConfig {
   // Cobalt draws a frame at least this often even when nothing changed, so
   // SDL events (pumped after each swap) keep flowing. 33 ms after input.
   float idle_frame_ms = 50.f;
-  int max_video_height = 480;
+  int max_video_height = 480;  // 720 in Lunacy on 4 cores or more (config.cc)
+  int video_threads = 1;       // S4: on the TouchPad a second one never helped (cpu1 offline)
   // How the 16:9 YouTube UI meets the 4:3 screen: "crop" lays the page out at
   // full height (1365x768) and lets the right edge fall off the screen, so
   // the left-side menu stays visible; "letterbox" keeps 1024x576 with bars.
@@ -99,6 +100,9 @@ void SendEvent(SbEventType type, void* data);
 bool DisplayInit();
 void DisplayShutdown();
 struct SbGlesInterface;
+bool InLunacy();  // running in Lunacy (webOS on Android), not on a webOS device
+bool InLuneOS();  // running on LuneOS, through its PDK runtime (pdk-run)
+void LuneFitTick();  // LuneOS: let the window take the size of the card (window_gl.cc)
 const SbGlesInterface* RealGles();  // the device's GLES2, unwrapped
 bool GlContextCurrent();            // a GL context is current on this thread
 // The screen as the user holds it: "screen px" everywhere (touches, the
@@ -159,6 +163,7 @@ bool PlayerFramesMoving(); // player.cc: playing, and a new frame shown in the l
 void MusicApply();         // music.cc: render thread, every frame
 bool MusicPlayingOn();     // input.cc: the screen went off in music mode, and the app isn't back yet
 bool MusicScreenOn();      // music.cc: the display is known to be on, not dimmed or off
+bool MusicScreenOff();     // music.cc: the display is known to be dimmed or off
 void ScreenTimeoutApply(); // window_gl.cc: render thread, every frame
 long DisplaySwapCount();
 SbWindow CurrentWindow();  // null until Cobalt calls SbWindowCreate

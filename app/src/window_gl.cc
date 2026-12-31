@@ -17,6 +17,8 @@
 //                               context, real contexts otherwise (destroy of
 //                               SDL's = no-op)
 //   eglSwapBuffers on it     -> SDL_GL_SwapBuffers (the compositor path)
+//   eglCreatePbufferSurface  -> a real one; a stand-in where EGL makes none
+//                               (Lunacy, see ShimCreatePbufferSurface)
 //   eglTerminate             -> no-op
 // Everything else is the device's real libEGL / libGLESv2, looked up by name
 // for each member of Cobalt's interface structs (tools/gen_gl_tables.py).
@@ -107,7 +109,9 @@ SbEglDisplay ShimGetDisplay(SbEglNativeDisplayType) { return g.dpy; }
 
 SbEglBoolean ShimInitialize(SbEglDisplay dpy, SbEglInt32* major, SbEglInt32* minor) {
   if (dpy != g.dpy) return Fail(0x3008 /* EGL_BAD_DISPLAY */);
-  return r_egl.eglInitialize(dpy, major, minor);
+  SbEglBoolean ok = r_egl.eglInitialize(dpy, major, minor);
+  if (!ok) PLOG("egl: eglInitialize failed");
+  return ok;
 }
 
 SbEglBoolean ShimTerminate(SbEglDisplay) { return SB_EGL_TRUE; }  // SDL owns the display
@@ -121,6 +125,15 @@ SbEglBoolean ShimChooseConfig(SbEglDisplay dpy, const SbEglInt32* attribs, SbEgl
   for (int i = 0; i < n; i++) has_sdl |= ConfigId(found[i]) == g.cfg_id;
   PLOG("egl: eglChooseConfig(%s) -> %d configs, SDL's config %d %s", Attribs(attribs).c_str(), n, g.cfg_id,
        has_sdl ? "included: offering only it" : "NOT included");
+  // On LuneOS SDL's window has no alpha, which Cobalt asks for. It can only
+  // ever draw into that window, and nothing behind it is meant to show.
+  if (!has_sdl && InLuneOS()) {
+    SbEglInt32 alpha = -1, type = -1;
+    r_egl.eglGetConfigAttrib(g.dpy, g.cfg, SB_EGL_ALPHA_SIZE, &alpha);
+    r_egl.eglGetConfigAttrib(g.dpy, g.cfg, SB_EGL_SURFACE_TYPE, &type);
+    PLOG("egl: offering SDL's config all the same (alpha %d, surface type 0x%x)", alpha, type);
+    has_sdl = true;
+  }
   if (has_sdl) {
     if (configs && size > 0) configs[0] = g.cfg;
     if (num) *num = 1;
@@ -162,12 +175,39 @@ void RefreshSurface(const char* why) {
   }
 }
 
+// Lunacy (webOS on Android) has one context and one surface, SDL's, current on
+// every thread for good: no pbuffers, and eglMakeCurrent refuses to release.
+// Cobalt needs a pbuffer to hold the context between frames (it draws nothing
+// into it) and aborts without one. So when the real call fails, it gets this
+// handle, which stands for SDL's surface, and from then on releasing the
+// context just succeeds; t_has_ctx keeps what EGL itself can't say there:
+// whether this thread is the one meant to be using GL. Lunacy's GL stream has
+// no lock, so two threads must not. A real webOS device never gets here.
+char g_pbuffer_tag;
+const SbEglSurface kStandInPbuffer = reinterpret_cast<SbEglSurface>(&g_pbuffer_tag);
+std::atomic<bool> g_stand_in{false};
+thread_local bool t_has_ctx = false;
+
+SbEglSurface ShimCreatePbufferSurface(SbEglDisplay dpy, SbEglConfig cfg, const SbEglInt32* attribs) {
+  SbEglSurface s = r_egl.eglCreatePbufferSurface(dpy, cfg, attribs);
+  if (s) return s;
+  SbEglInt32 e = r_egl.eglGetError();
+  PLOG("egl: eglCreatePbufferSurface(%s) failed 0x%x: using a stand-in", Attribs(attribs).c_str(), e);
+  g_stand_in = true;
+  return kStandInPbuffer;
+}
+
 SbEglBoolean ShimDestroySurface(SbEglDisplay dpy, SbEglSurface s) {
-  if (s == g.cobalt_surf) return SB_EGL_TRUE;
+  if (s == g.cobalt_surf || s == kStandInPbuffer) return SB_EGL_TRUE;
   return r_egl.eglDestroySurface(dpy, s);
 }
 
 SbEglBoolean ShimMakeCurrent(SbEglDisplay dpy, SbEglSurface draw, SbEglSurface read, SbEglContext ctx) {
+  if (g_stand_in) {
+    if (!ctx) { t_has_ctx = false; return SB_EGL_TRUE; }
+    if (draw == kStandInPbuffer) draw = g.cobalt_surf;
+    if (read == kStandInPbuffer) read = g.cobalt_surf;
+  }
   SbEglBoolean ok = r_egl.eglMakeCurrent(dpy, Real(draw), Real(read), ctx);
   if (!ok) {
     SbEglInt32 e = r_egl.eglGetError();
@@ -175,6 +215,7 @@ SbEglBoolean ShimMakeCurrent(SbEglDisplay dpy, SbEglSurface draw, SbEglSurface r
     if (logged++ < 20) PLOG("egl: eglMakeCurrent(%p->%p) failed 0x%x", draw, Real(draw), e);
     t_error = e;
   }
+  if (ok) t_has_ctx = ctx != nullptr;
   return ok;
 }
 
@@ -185,6 +226,13 @@ SbEglBoolean ShimQuerySurface(SbEglDisplay dpy, SbEglSurface s, SbEglInt32 attr,
     *value = LayoutWidth();
     return SB_EGL_TRUE;
   }
+  // On LuneOS the surface is the card, whatever its shape; the app draws into
+  // a frame of the size it asked for.
+  if (s == g.cobalt_surf && attr == 0x3056 /* EGL_HEIGHT */ && value && InLuneOS()) {
+    *value = LayoutHeight();
+    return SB_EGL_TRUE;
+  }
+  if (s == kStandInPbuffer) s = g.cobalt_surf;
   return r_egl.eglQuerySurface(dpy, Real(s), attr, value);
 }
 
@@ -392,8 +440,68 @@ uint32_t FrameRowsHash() {
   return h;
 }
 
+// LuneOS's SDL 1.2 runs on SDL 2, which keeps the current window per thread and
+// silently refuses to swap on a thread that never made it current through SDL.
+// Cobalt does so through EGL, on its own thread, so before that thread's first
+// swap tell SDL as well: same window, surface and context. Palm's SDL and
+// Lunacy's don't care.
+struct {
+  void* window = nullptr;
+  void* context = nullptr;
+  int (*make_current)(void*, void*) = nullptr;
+  const char* (*get_error)() = nullptr;
+} g_sdl2;
+
+void Sdl2Remember() {  // on the thread that set the video mode
+  void* lib = dlopen("libSDL2-2.0.so.0", RTLD_NOW | RTLD_NOLOAD);
+  if (!lib) { PLOG("sdl2: not loaded: %s", dlerror()); return; }
+  auto window = reinterpret_cast<void* (*)()>(dlsym(lib, "SDL_GL_GetCurrentWindow"));
+  auto context = reinterpret_cast<void* (*)()>(dlsym(lib, "SDL_GL_GetCurrentContext"));
+  g_sdl2.make_current = reinterpret_cast<int (*)(void*, void*)>(dlsym(lib, "SDL_GL_MakeCurrent"));
+  g_sdl2.get_error = reinterpret_cast<const char* (*)()>(dlsym(lib, "SDL_GetError"));
+  if (window) g_sdl2.window = window();
+  if (context) g_sdl2.context = context();
+  PLOG("sdl2: window %p context %p", g_sdl2.window, g_sdl2.context);
+}
+
+void Sdl2MakeCurrentHere() {
+  static thread_local bool done = false;
+  if (done || !g_sdl2.make_current || !g_sdl2.window || !g_sdl2.context) return;
+  done = true;
+  int rc = g_sdl2.make_current(g_sdl2.window, g_sdl2.context);
+  PLOG("sdl2: window made current on thread %ld: %s", (long)syscall(SYS_gettid),
+       rc == 0 ? "ok" : g_sdl2.get_error ? g_sdl2.get_error() : "failed");
+}
+
+struct WlEglWindow { intptr_t version; int width, height; };  // the start of wayland-egl-backend.h's
+std::atomic<bool> g_lune_fitted{false};  // LuneFitTick has run: SDL's size can be trusted
+SbEglNativeWindowType g_sdl_native = 0;  // the wl_egl_window SDL made its surface with
+
+// After LuneFitTick SDL knows the window's new size but leaves its
+// wl_egl_window, which decides how large the frames are, at the old one.
+// Between frames, on the drawing thread.
+void Sdl2FitSurface() {
+  if (!g_lune_fitted) return;
+  static void* sdl = dlopen("libSDL2-2.0.so.0", RTLD_NOW | RTLD_NOLOAD);
+  static void* wl = dlopen("libwayland-egl.so.1", RTLD_NOW | RTLD_NOLOAD);
+  if (!sdl || !wl || !g_sdl_native || !g_sdl2.window) return;
+  static auto get_size = reinterpret_cast<void (*)(void*, int*, int*)>(dlsym(sdl, "SDL_GetWindowSize"));
+  static auto resize = reinterpret_cast<void (*)(void*, int, int, int, int)>(dlsym(wl, "wl_egl_window_resize"));
+  if (!get_size || !resize) return;
+  // SDL_GetWindowSizeInPixels stays at the old size too. The two are the same
+  // for a window without SDL_WINDOW_ALLOW_HIGHDPI, which SDL 1.2's never has.
+  auto* native = (WlEglWindow*)g_sdl_native;
+  int w = 0, h = 0;
+  get_size(g_sdl2.window, &w, &h);
+  if (native->version != 3 || w <= 0 || h <= 0 || (native->width == w && native->height == h)) return;
+  PLOG("sdl2: frames of %dx%d now, were %dx%d", w, h, native->width, native->height);
+  resize((void*)g_sdl_native, w, h, 0, 0);
+}
+
 SbEglBoolean ShimSwapBuffers(SbEglDisplay dpy, SbEglSurface s) {
+  if (s == kStandInPbuffer) return SB_EGL_TRUE;  // as for a real pbuffer: no effect
   if (s != g.cobalt_surf) return r_egl.eglSwapBuffers(dpy, s);
+  if (InLuneOS()) Sdl2MakeCurrentHere();
   long n = ++g_swaps;
   static int64_t frames = 0, t0 = 0;
   static int traced = 0;
@@ -431,6 +539,7 @@ SbEglBoolean ShimSwapBuffers(SbEglDisplay dpy, SbEglSurface s) {
   OverlayDraw(g.w, g.h, ScreenRotation());  // on-screen remote, over Cobalt's frame
   if (WantGrab(n)) GrabFrame(n);  // what the user sees
   SDL_GL_SwapBuffers();
+  if (InLuneOS()) Sdl2FitSurface();
   if (lat_at && lat_frames) {
     char b[24];
     snprintf(b, sizeof b, "%lld", (long long)(NowUs() - lat_at) / 1000);
@@ -650,6 +759,16 @@ void ShimLinkProgram(SbGlUInt32 program) {
 }
 
 const SbGlUInt8* ShimGetString(SbGlEnum name) {
+  // LuneOS's GL bridge passes on the GPU's own version (3.2) but has only the
+  // ES 2 calls; its software GL has them, but not all Skia then looks up.
+  // Skia uses ES 3's when told of them: say what the app asked for.
+  if (InLuneOS()) {
+    const char* v = reinterpret_cast<const char*>(r_gl.glGetString(name));
+    if (name == SB_GL_VERSION && v && !strncmp(v, "OpenGL ES 3", 11))
+      return reinterpret_cast<const SbGlUInt8*>("OpenGL ES 2.0");
+    if (name == 0x8B8C /* GL_SHADING_LANGUAGE_VERSION */ && v && strstr(v, "GLSL ES 3"))
+      return reinterpret_cast<const SbGlUInt8*>("OpenGL ES GLSL ES 1.00");
+  }
   if (name == SB_GL_EXTENSIONS && g_cfg.filter_gl_extensions && !g_extensions.empty())
     return reinterpret_cast<const SbGlUInt8*>(g_extensions.c_str());
   return r_gl.glGetString(name);
@@ -701,7 +820,11 @@ SbEglBoolean (*sdl_make_current)(SbEglDisplay, SbEglSurface, SbEglSurface, SbEgl
 SbEglBoolean (*sdl_swap)(SbEglDisplay, SbEglSurface);
 SbEglBoolean (*sdl_destroy_surface)(SbEglDisplay, SbEglSurface);
 
+SbEglConfig g_sdl_cfg = nullptr;  // the config SDL made its window surface with
+
 SbEglSurface SdlCreateWindowSurface(SbEglDisplay d, SbEglConfig c, SbEglNativeWindowType w, const SbEglInt32* a) {
+  g_sdl_cfg = c;
+  g_sdl_native = w;
   SbEglSurface s = sdl_create_ws(d, c, w, a);
   PLOG("sdl-egl: eglCreateWindowSurface(win %p) -> %p on thread %ld", (void*)w, s, (long)syscall(SYS_gettid));
   if (s) g_sdl_surf = s;
@@ -728,7 +851,24 @@ SbEglBoolean SdlDestroySurface(SbEglDisplay d, SbEglSurface s) {
 
 }  // namespace
 
-extern "C" __attribute__((visibility("default"))) void* dlsym(void* handle, const char* name) {
+// RTLD_NEXT means "after the caller", which libc works out from the return
+// address. Passing such a lookup on with an ordinary call would make this
+// program the caller: Lunacy's preload asking for the next fopen64 got its own
+// wrapper back and recursed until the stack ran out. So those jump straight to
+// the real dlsym with the caller's registers intact; the rest go to DlsymHook.
+extern "C" __attribute__((used, visibility("hidden"))) void* DlsymReal() { return reinterpret_cast<void*>(RealDlsym()); }
+extern "C" __attribute__((used, visibility("hidden"))) void* DlsymHook(void* handle, const char* name);
+extern "C" __attribute__((visibility("default"), naked)) void* dlsym(void*, const char*) {
+  asm("cmn r0, #1\n"  // RTLD_NEXT is -1
+      "bne DlsymHook\n"
+      "push {r0, r1, r2, lr}\n"  // r2 only keeps the stack 8-aligned
+      "bl DlsymReal\n"
+      "mov r12, r0\n"
+      "pop {r0, r1, r2, lr}\n"
+      "bx r12\n");
+}
+
+void* DlsymHook(void* handle, const char* name) {
   void* p = RealDlsym()(handle, name);
   if (!p) return p;
 #define WRAP(n, store, fn) \
@@ -745,7 +885,14 @@ namespace {
 
 // ---------------------------------------------------------------- tables
 void* Sym(void* lib, const char* name) {
-  void* p = lib ? RealDlsym()(lib, name) : nullptr;
+  void* p = nullptr;
+  // LuneOS draws a PDK app into a frame of its own, which it turns and scales
+  // onto the card: libgles2frame, preloaded, stands in for the few GL calls
+  // that takes (glBindFramebuffer(0) is the frame). Asking libGLESv2 itself
+  // would miss it and draw where nobody looks, so ask the way a linked app's
+  // calls are found.
+  if (InLuneOS() && !strncmp(name, "gl", 2)) p = RealDlsym()(RTLD_DEFAULT, name);
+  if (!p && lib) p = RealDlsym()(lib, name);
   if (!p && r_egl.eglGetProcAddress) p = reinterpret_cast<void*>(r_egl.eglGetProcAddress(name));
   return p;
 }
@@ -789,6 +936,7 @@ bool LoadTables() {
   g_egl.eglTerminate = ShimTerminate;
   g_egl.eglChooseConfig = ShimChooseConfig;
   g_egl.eglCreateWindowSurface = ShimCreateWindowSurface;
+  g_egl.eglCreatePbufferSurface = ShimCreatePbufferSurface;
   g_egl.eglDestroySurface = ShimDestroySurface;
   g_egl.eglCreateContext = ShimCreateContext;
   g_egl.eglDestroyContext = ShimDestroyContext;
@@ -824,6 +972,7 @@ SbEglCastsToProperFunctionPointerType ShimGetProcAddress(const char* name) {
       {"eglGetDisplay", (void*)ShimGetDisplay}, {"eglInitialize", (void*)ShimInitialize},
       {"eglTerminate", (void*)ShimTerminate}, {"eglChooseConfig", (void*)ShimChooseConfig},
       {"eglCreateWindowSurface", (void*)ShimCreateWindowSurface}, {"eglDestroySurface", (void*)ShimDestroySurface},
+      {"eglCreatePbufferSurface", (void*)ShimCreatePbufferSurface},
       {"eglCreateContext", (void*)ShimCreateContext}, {"eglDestroyContext", (void*)ShimDestroyContext},
       {"eglSwapBuffers", (void*)ShimSwapBuffers}, {"eglGetError", (void*)ShimGetError},
       {"eglGetProcAddress", (void*)ShimGetProcAddress}, {"glGetString", (void*)ShimGetString},
@@ -910,11 +1059,20 @@ bool DisplayInit() {
   SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
   // SDL_FULLSCREEN matters for a card app: the Warzone 2100 / emu7800 PDK
   // ports found GL needs SDL_OPENGL | SDL_FULLSCREEN after PDL_Init.
-  SDL_Surface* screen = SDL_SetVideoMode(0, 0, 32, SDL_OPENGL | SDL_FULLSCREEN);
+  // 0 x 0 is the device's own screen: what every real webOS device gets.
+  // Lunacy (webOS on Android) calls that a TouchPad's
+  // 1024 x 768 whatever the Android screen is, but shows any size an app asks
+  // for, scaled to fit. Its screens are mostly wide and YouTube's page is
+  // always 16:9, so there we ask for that: the page then fills the picture
+  // (LayoutWidth() == g.w), as large as the screen can show it whole.
+  // LuneOS's phones and tablets likewise.
+  int mode_w = 0, mode_h = 0;
+  if (InLunacy() || InLuneOS()) mode_w = 1366, mode_h = 768;
+  SDL_Surface* screen = SDL_SetVideoMode(mode_w, mode_h, 32, SDL_OPENGL | SDL_FULLSCREEN);
   if (!screen) {
     PLOG("display: SetVideoMode with stencil failed (%s), retrying without", SDL_GetError());
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
-    screen = SDL_SetVideoMode(0, 0, 32, SDL_OPENGL | SDL_FULLSCREEN);
+    screen = SDL_SetVideoMode(mode_w, mode_h, 32, SDL_OPENGL | SDL_FULLSCREEN);
   }
   if (!screen) {
     PLOG("display: SDL_SetVideoMode failed: %s", SDL_GetError());
@@ -923,6 +1081,7 @@ bool DisplayInit() {
   g.w = screen->w;
   g.h = screen->h;
   SDL_ShowCursor(SDL_DISABLE);
+  if (InLuneOS()) Sdl2Remember();
   if (!LoadTables()) return false;
 
   g.dpy = r_egl.eglGetCurrentDisplay();
@@ -935,6 +1094,11 @@ bool DisplayInit() {
   r_egl.eglGetConfigs(g.dpy, cfgs, 64, &n);
   for (int i = 0; i < n; i++)
     if (ConfigId(cfgs[i]) == g.cfg_id) g.cfg = cfgs[i];
+  // LuneOS's GL bridge doesn't answer eglQueryContext(EGL_CONFIG_ID).
+  if (!g.cfg && g_sdl_cfg) {
+    g.cfg = g_sdl_cfg;
+    g.cfg_id = ConfigId(g.cfg);
+  }
   PLOG("display: %dx%d PDL_Init=%d dpy=%p ctx=%p surf=%p config=%d (%s)", g.w, g.h, pe, g.dpy, g.ctx, g.surf,
        g.cfg_id, g.cfg ? "found" : "NOT FOUND");
   PLOG("gl: %s / %s / %s", r_gl.glGetString(0x1F00), r_gl.glGetString(0x1F01), r_gl.glGetString(SB_GL_VERSION));
@@ -946,8 +1110,41 @@ bool DisplayInit() {
   r_gl.glClearColor(0, 0, 0, 1);
   r_gl.glClear(SB_GL_COLOR_BUFFER_BIT);
   SDL_GL_SwapBuffers();
-  r_egl.eglMakeCurrent(g.dpy, nullptr, nullptr, nullptr);
+  // Lunacy's EGL refuses to release it, and LuneOS's left an error at the
+  // config query above. Harmless, but none must stay pending: Cobalt aborts on
+  // whatever its first eglGetError returns.
+  bool released = r_egl.eglMakeCurrent(g.dpy, nullptr, nullptr, nullptr);
+  SbEglInt32 e = r_egl.eglGetError();
+  if (!released || e != SB_EGL_SUCCESS)
+    PLOG("egl: %s, error 0x%x (ignored)", released ? "context released" : "releasing the context failed", e);
   return true;
+}
+
+// LuneOS: the card is as large as LuneOS makes it: between its status bar and
+// its gesture area (pdk.env asks for that instead of the whole screen), smaller
+// for a notification, and its own shape when minimized. SDL 2 draws the first
+// size right, but then goes back to calling the window as large as SDL 1.2
+// made it (1024x768), and that kind of window can't be resized. So tell it once
+// what it is drawing, and that the size may change; from then on Sdl2FitSurface
+// follows it, and libgles2frame turns and scales the picture into the frames in
+// its own proportions. On the thread that pumps SDL.
+void LuneFitTick() {
+  if (g_lune_fitted || g_swaps < 3 || !g_sdl2.window || !g_sdl_native) return;
+  static void* lib = dlopen("libSDL2-2.0.so.0", RTLD_NOW | RTLD_NOLOAD);
+  if (!lib) return;
+  static auto flags = reinterpret_cast<uint32_t (*)(void*)>(dlsym(lib, "SDL_GetWindowFlags"));
+  static auto set_full = reinterpret_cast<int (*)(void*, uint32_t)>(dlsym(lib, "SDL_SetWindowFullscreen"));
+  static auto set_size = reinterpret_cast<void (*)(void*, int, int)>(dlsym(lib, "SDL_SetWindowSize"));
+  static auto set_resizable = reinterpret_cast<void (*)(void*, int)>(dlsym(lib, "SDL_SetWindowResizable"));
+  if (!flags || !set_full || !set_size || !set_resizable) return;
+  auto* native = (WlEglWindow*)g_sdl_native;
+  if (native->version != 3 || native->width <= 0 || native->height <= 0) return;
+  int w = native->width, h = native->height;
+  if (flags(g_sdl2.window) & 1 /* SDL_WINDOW_FULLSCREEN */) set_full(g_sdl2.window, 0);  // no size changes in it
+  set_resizable(g_sdl2.window, 1);
+  set_size(g_sdl2.window, w, h);
+  PLOG("sdl2: window is %dx%d", w, h);
+  g_lune_fitted = true;
 }
 
 // The screen may time out and sleep as usual, except while a video plays.
@@ -988,7 +1185,10 @@ void DisplayShutdown() {
 
 long DisplaySwapCount() { return g_swaps; }
 const SbGlesInterface* RealGles() { return &r_gl; }
-bool GlContextCurrent() { return r_egl.eglGetCurrentContext && r_egl.eglGetCurrentContext() != nullptr; }
+bool GlContextCurrent() {
+  if (g_stand_in) return t_has_ctx;  // EGL would say yes on every thread
+  return r_egl.eglGetCurrentContext && r_egl.eglGetCurrentContext() != nullptr;
+}
 // YouTube's TV page is always 16:9: laid out in an upright 768x1024 window
 // it draws a 768x432 band and leaves the rest black (tried on the Go). So
 // the page keeps its landscape layout in every orientation.
