@@ -102,6 +102,10 @@ void DisplayShutdown();
 struct SbGlesInterface;
 bool InLunacy();  // running in Lunacy (webOS on Android), not on a webOS device
 bool InLuneOS();  // running on LuneOS, through its PDK runtime (pdk-run)
+// lunacy.cc: updating in Lunacy. LunacyInstall sets the sign-in aside and asks
+// Lunacy to install; the new version takes it back as it starts.
+bool LunacyInstall(const std::string& ipk_url);
+void LunacyRestoreAfterUpdate(const std::string& app_dir, const std::string& data);
 void LuneFitTick();  // LuneOS: let the window take the size of the card (window_gl.cc)
 const SbGlesInterface* RealGles();  // the device's GLES2, unwrapped
 bool GlContextCurrent();            // a GL context is current on this thread
@@ -138,7 +142,7 @@ bool OnMainThread();  // main.cc: Cobalt's browser thread (SbEventHandle runs he
 bool PlayerVideoActive();  // player.cc: a video is presenting frames
 // updater.cc: once-per-launch GitHub release check and its popup
 void UpdaterStart();
-bool UpdaterPump();     // main thread; false = quit (Preware is installing an update)
+bool UpdaterPump();     // main thread; false = quit (an update is being installed)
 bool UpdaterVisible();
 void UpdaterTouch(bool down, float x, float y);  // screen px, while visible
 void UpdaterTouchMove(float y);                   // finger 0 dragging: scrolls the notes

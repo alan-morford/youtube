@@ -52,8 +52,12 @@
   720p. LuneOS starts the app through its PDK runner with its own glibc
   (luneos/), and the window follows the card between LuneOS's bars. Neither
   tells an app that the screen went off, so music.cc asks for the display's
-  state. The in-app update has not been tried on either; installing over the old
-  version in Lunacy wipes the app's data, and with it the sign-in.
+  state. The in-app update works on both, sign-in kept: LuneOS through Preware 2;
+  Lunacy answers the request to Preware itself, but its installs replace the
+  whole app folder, so the app sets the sign-in aside first and takes it back on
+  the next start (lunacy.cc). Any other install over the old version in Lunacy
+  signs you out. LuneOS removes an app whose version isn't three numbers: never
+  release a 1.0.4.1.
 - **Builds:** release builds log nothing. `debug=1` in `<app>/data/config.txt`
   turns on the log and the test hooks (see app/src/input.cc, window_gl.cc).
 

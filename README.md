@@ -60,8 +60,9 @@ Bunny*, © Blender Foundation, CC BY 3.0.
 
 **Updates, install and privacy**
 - Checks this repository for a new release once per launch, shows what's new,
-  and installs it through Preware, keeping your sign-in (needs the TLS 1.3
-  curl that webOS CE ships)
+  and installs it, keeping your sign-in: through Preware on webOS (needs the
+  TLS 1.3 curl that webOS CE ships), Preware 2 on LuneOS, and Lunacy itself in
+  Lunacy
 - Self-contained ipk: it bundles glibc 2.19 and runs in the standard PDK jail,
   with no other packages needed
 - Your sign-in, settings and cache stay in the app's folder and are removed
@@ -83,7 +84,8 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
   out. Installing a new version over the old one keeps them.
 - LuneOS keeps apps like this one upright: hold the phone sideways to watch, and
   swipe from its short bottom edge (the gesture area) to minimize the app.
-- In Lunacy, installing a new version over the old one signs you out.
+- In Lunacy, update from inside the app: installing a new version over the old
+  one any other way signs you out.
 
 ## Install
 

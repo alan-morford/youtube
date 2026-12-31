@@ -173,6 +173,7 @@ int main(int argc, char** argv) {
   // folder writable and sets HOME to it.
   std::string data = Env("VITAYT_DATA", (app_dir + "/data").c_str());
   for (const char* sub : {"", "/cache", "/log", "/tmp", "/storage"}) MkdirP(data + sub);
+  if (InLunacy()) LunacyRestoreAfterUpdate(app_dir, data);
   ConfigLoad(app_dir, data);
   OpenLog(data);
   InstallCrashHandlers();

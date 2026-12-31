@@ -4,6 +4,8 @@
 // .ipk's URL to Preware (applicationManager "open", type "install"), which
 // downloads and installs it, and then this app closes so its files can be
 // replaced. The same contract as the mlbatbat app's update check.
+// LuneOS has Preware 2, which takes the same request under its own id. Lunacy
+// answers the request to Preware itself (lunacy.cc).
 //
 // - The request goes through /usr/bin/curl: webOS CE ships webOS Internals'
 //   TLS 1.3 curl (org.webosinternals.curl-tls13); stock webOS 3's OpenSSL
@@ -23,6 +25,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <string.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -213,14 +216,21 @@ bool Newer(const std::string& a, const std::string& b) {  // a > b
 
 // ---------------------------------------------------------------- curl
 bool Fetch(const std::string& url, std::string* body) {
-  const char* curl = "/usr/bin/curl";
+  // Lunacy's curl is a script that starts an Android program, which can't start
+  // with this app's library settings in its environment; and it uses Android's
+  // certificates, and fails if given others.
+  bool lunacy = InLunacy();
+  const char* root = lunacy ? getenv("LUNACY_PDK_ROOT") : nullptr;
+  std::string path = std::string(root ? root : "") + "/usr/bin/curl";
+  const char* curl = path.c_str();
   if (access(curl, X_OK) != 0) {
     PLOG("update: no %s", curl);
     return false;
   }
   std::string ca = g_cfg.app_dir + "/ca-certs.pem";
-  const char* argv[] = {curl, "-s", "-f", "-L", "-m", "25", "--cacert", ca.c_str(), "-H",
-                        "Accept: application/vnd.github+json", "-A", "com.youtube.touchpad-updater", url.c_str(), nullptr};
+  const char* argv[] = {curl, "-s", "-f", "-L", "-m", "25", "-H", "Accept: application/vnd.github+json",
+                        "-A", "com.youtube.touchpad-updater", url.c_str(), lunacy ? nullptr : "--cacert", ca.c_str(), nullptr};
+  const char* clean[] = {"PATH=/system/bin", "ANDROID_ROOT=/system", "ANDROID_DATA=/data", nullptr};
   int fds[2];
   if (pipe(fds) != 0) return false;
   pid_t pid = vfork();  // a fork would copy the page tables of a ~400 MB process
@@ -230,7 +240,9 @@ bool Fetch(const std::string& url, std::string* body) {
     if (devnull >= 0) { dup2(devnull, 0); dup2(devnull, 2); }
     close(fds[0]);
     close(fds[1]);
-    execv(curl, const_cast<char* const*>(argv));
+    // Straight to the kernel: Lunacy's execve puts its own settings back.
+    if (lunacy) syscall(SYS_execve, curl, argv, clean);
+    else execv(curl, const_cast<char* const*>(argv));
     _exit(127);
   }
   close(fds[1]);
@@ -572,7 +584,17 @@ void PlacePopup(int w, int h, bool notice) {
 std::string LocalVersion() {
   char v[64] = "";
   if (PDL_GetAppinfoValue("version", v, sizeof v) == PDL_NOERROR && v[0]) return v;
-  return "0";
+  std::string text;
+  if (FILE* f = fopen((g_cfg.app_dir + "/appinfo.json").c_str(), "r")) {
+    char buf[4096];
+    size_t n = fread(buf, 1, sizeof buf, f);
+    text.assign(buf, n);
+    fclose(f);
+  }
+  Json info;
+  Parser ps{text.data(), text.data() + text.size()};
+  std::string s = ps.Value(&info) ? info.Str("version") : "";
+  return s.empty() ? "0" : s;
 }
 
 void* CheckThread(void*) {
@@ -660,7 +682,16 @@ void StartUpdate() {
   std::string url = g_ipk_url;
   pthread_mutex_unlock(&g_mu);
   Hide();
-  std::string payload = "{\"id\":\"org.webosinternals.preware\",\"params\":{\"type\":\"install\",\"file\":\"" +
+  if (InLunacy()) {
+    if (LunacyInstall(url)) {
+      g_quit_at = NowUs();  // Lunacy downloads it, then replaces this app's files
+    } else {
+      NoticeShow("The update couldn\u2019t start", "Try again the next time you open YouTube.");
+    }
+    return;
+  }
+  std::string preware = InLuneOS() ? "com.palm.app.preware2" : "org.webosinternals.preware";
+  std::string payload = "{\"id\":\"" + preware + "\",\"params\":{\"type\":\"install\",\"file\":\"" +
                         JsonEscape(url) + "\"}}";
   PDL_Err e = PDL_ServiceCall("palm://com.palm.applicationManager/open", payload.c_str());
   PLOG("update: Preware asked to install %s (PDL %d)", url.c_str(), (int)e);

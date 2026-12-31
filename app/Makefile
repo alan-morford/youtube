@@ -35,7 +35,7 @@ FONTS    := $(BUILD)/fonts
 FFMPEG   := $(WORK)/build/ffmpeg-install
 
 SRCS := main.cc config.cc events.cc core.cc resolve.cc elf_loader.cc window_gl.cc input.cc socket.cc \
-        media.cc misc.cc extensions.cc player.cc audio_out.cc overlay.cc osk.cc music.cc updater.cc
+        media.cc misc.cc extensions.cc player.cc audio_out.cc overlay.cc osk.cc music.cc updater.cc lunacy.cc
 
 CC       := arm-linux-gnueabi-gcc
 CXX      := arm-linux-gnueabi-g++
